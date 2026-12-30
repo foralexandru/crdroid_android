@@ -42,7 +42,7 @@
  </PreferenceScreen>
 --- a/packages/apps/crDroidSettings/src/com/crdroid/settings/fragments/Miscellaneous.java
 +++ b/packages/apps/crDroidSettings/src/com/crdroid/settings/fragments/Miscellaneous.java
-@@ -117,6 +117,9 @@
+@@ -117,7 +117,10 @@
                  Settings.System.POCKET_JUDGE, 0, UserHandle.USER_CURRENT);
          LineageSettings.System.putIntForUser(resolver,
                  LineageSettings.System.AUTO_BRIGHTNESS_ONE_SHOT, 0, UserHandle.USER_CURRENT);
@@ -52,3 +52,4 @@
          SensorBlock.reset(mContext);
      }
 
+     @Override

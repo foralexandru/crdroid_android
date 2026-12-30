@@ -289,6 +289,7 @@ while :; do
         python3 "$MANIFESTS_DIR/ci/apply_topaz.py" || exit 1
         python3 -B "$MANIFESTS_DIR/ci/optimize_topaz.py" || exit 1
         python3 "$MANIFESTS_DIR/ci/ios_media.py" || exit 1
+        python3 -B "$MANIFESTS_DIR/ci/patch_times.py" || exit 1
         source build/envsetup.sh
         breakfast "$DEVICE" "$VARIANT" || exit 1
         [[ "$TARGET_BUILD_VARIANT" == "$VARIANT" ]] || { echo "Unexpected variant: $TARGET_BUILD_VARIANT"; exit 1; }
@@ -296,6 +297,8 @@ while :; do
         # build after it needs the disk space more than the swap
         ensure_disk_swap
         limit_soong_memory
+        left=$(minutes_left)
+        [ "$left" -gt 0 ] || exit 124
         timeout --signal=INT --kill-after=2m "${left}m" m --skip-ninja "$TARGET" || exit $?
         free_disk_swap
         # The saved build outputs were left out for the analysis (ci/state.sh)
@@ -304,9 +307,12 @@ while :; do
         ls -l --time-style=full-iso out/.ninja_log out/.ninja_deps 2>&1
         ninja_bin=prebuilts/build-tools/linux-x86/bin/ninja
         combined=$(ls out/combined-*.ninja 2>/dev/null | head -1)
-        if [ -x "$ninja_bin" ] && [ -n "$combined" ]; then
+        if [ -x "$ninja_bin" ] && [ -n "$combined" ] && [ "$(minutes_left)" -gt 10 ]; then
             timeout 10m "$ninja_bin" -f "$combined" -n -d explain "$TARGET" 2>&1 | grep -m 25 'ninja explain' || true
         fi
+        # A zero duration disables timeout. Preserve the time reserved for saving out/.
+        left=$(minutes_left)
+        [ "$left" -gt 0 ] || exit 124
         # A full disk kills the runner before out/ can be saved: stop the build
         # first, the interrupt is then saved like a timeout. Checked often, the
         # compressed out/ volume can eat the last few GB within a minute.
@@ -321,7 +327,7 @@ while :; do
         done ) &
         guard=$!
         start=$(date +%s)
-        timeout --signal=INT --kill-after=2m "$(minutes_left)m" m "$TARGET" -j"$(nproc)"
+        timeout --signal=INT --kill-after=2m "${left}m" m "$TARGET" -j"$(nproc)"
         rc=$?
         echo $(( ($(date +%s) - start) / 60 )) > /build/ninja-minutes
         kill "$guard" 2>/dev/null
