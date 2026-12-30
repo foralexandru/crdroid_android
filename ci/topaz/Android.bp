@@ -1,0 +1,46 @@
+cc_defaults {
+    name: "topaz_tailscale_defaults",
+    system_ext_specific: true,
+    compile_multilib: "64",
+    static_executable: true,
+    stl: "none",
+    strip: { none: true },
+    check_elf_files: false,
+}
+
+cc_prebuilt_binary {
+    name: "tailscale",
+    defaults: ["topaz_tailscale_defaults"],
+    srcs: ["tailscale-arm64"],
+}
+
+cc_prebuilt_binary {
+    name: "tailscaled",
+    defaults: ["topaz_tailscale_defaults"],
+    srcs: ["tailscaled-arm64"],
+    init_rc: ["tailscaled.rc"],
+}
+
+prebuilt_etc {
+    name: "TopazTailscaleNotice",
+    system_ext_specific: true,
+    src: "tailscale-notice.txt",
+    filename_from_src: true,
+}
+
+android_app {
+    name: "TopazRedFilter",
+    system_ext_specific: true,
+    certificate: "platform",
+    sdk_version: "current",
+    manifest: "red/AndroidManifest.xml",
+    srcs: ["red/*.java"],
+    resource_dirs: ["red/res"],
+}
+
+prebuilt_etc {
+    name: "TopazMicrogDefaults",
+    system_ext_specific: true,
+    src: "microg.xml",
+    filename_from_src: true,
+}

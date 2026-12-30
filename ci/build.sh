@@ -10,7 +10,8 @@ set -u
 SAVE_MIN=${SAVE_MIN:-45}
 deadline=$(( JOB_START + (JOB_BUDGET_MIN - SAVE_MIN) * 60 ))
 minutes_left() { echo $(( (deadline - $(date +%s)) / 60 )); }
-manifest_head() { git ls-remote "https://github.com/$GITHUB_REPOSITORY" "refs/heads/$GITHUB_REF_NAME" | cut -f1; }
+# Use the authenticated Actions checkout when polling a private repository.
+manifest_head() { git -C "$MANIFESTS_DIR" ls-remote origin "refs/heads/$GITHUB_REF_NAME" | cut -f1; }
 
 # "<path> <url> <sha>" for every project in local_manifests.xml
 project_heads() {
@@ -285,8 +286,12 @@ while :; do
         # clean exit, and soong_ui kills it 3s after the time budget interrupt,
         # so the next run rebuilt everything. Ninja logs every finished step.
         export SOONG_NINJA=ninja
+        python3 "$MANIFESTS_DIR/ci/apply_topaz.py" || exit 1
+        python3 -B "$MANIFESTS_DIR/ci/optimize_topaz.py" || exit 1
+        python3 "$MANIFESTS_DIR/ci/ios_media.py" || exit 1
         source build/envsetup.sh
         breakfast "$DEVICE" "$VARIANT" || exit 1
+        [[ "$TARGET_BUILD_VARIANT" == "$VARIANT" ]] || { echo "Unexpected variant: $TARGET_BUILD_VARIANT"; exit 1; }
         # Analysis (Soong/Kati) first, while the disk swap file is there; the
         # build after it needs the disk space more than the swap
         ensure_disk_swap
@@ -336,7 +341,7 @@ while :; do
     cp /build/build.log "/build/build-attempt$attempt.log"
     if [ "$WAIT_FOR_FIX" != true ]; then publish_status "$attempt" "$rc" failed; break; fi
     publish_status "$attempt" "$rc" waiting-for-fix
-    head=$(manifest_head)
+    head=$(git -C "$MANIFESTS_DIR" rev-parse HEAD)
     wait_for_fix "$head" || break
     resync_changed || { publish_status "$attempt" "$rc" resync-failed; break; }
     attempt=$((attempt + 1))

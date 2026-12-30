@@ -1,0 +1,19 @@
+type topaz_tailscaled, domain, coredomain;
+type topaz_tailscaled_exec, exec_type, file_type, system_file_type;
+type topaz_tailscale_data_file, file_type, data_file_type, core_data_file_type;
+
+init_daemon_domain(topaz_tailscaled)
+net_domain(topaz_tailscaled)
+allowxperm topaz_tailscaled self:netlink_route_socket nlmsg RTM_GETLINK;
+allow topaz_tailscaled topaz_tailscale_data_file:dir create_dir_perms;
+allow topaz_tailscaled topaz_tailscale_data_file:file create_file_perms;
+allow topaz_tailscaled topaz_tailscale_data_file:sock_file create_file_perms;
+
+# Only the authorized shell needs the LocalAPI socket. Keep state files private.
+allow shell topaz_tailscale_data_file:dir search;
+allow shell topaz_tailscale_data_file:sock_file { getattr write };
+allow shell topaz_tailscaled:unix_stream_socket connectto;
+
+# Only system_server translates the owner's global setting to the init trigger.
+system_internal_prop(topaz_tailscale_prop)
+set_prop(system_server, topaz_tailscale_prop)

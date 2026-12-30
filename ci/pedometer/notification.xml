@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="topaz_steps_channel" translatable="false">Pedometer</string>
+    <string name="topaz_steps_progress" translatable="false">%1$,d / %2$,d steps</string>
+    <string name="topaz_steps_active" translatable="false">≈ %1$.2f km · Resets at 6 AM</string>
+    <string name="topaz_steps_paused" translatable="false">≈ %1$.2f km · Paused until 6 AM</string>
+    <string name="topaz_steps_unavailable" translatable="false">Hardware step detector unavailable</string>
+    <java-symbol type="drawable" name="ic_topaz_steps" />
+    <java-symbol type="string" name="topaz_steps_channel" />
+    <java-symbol type="string" name="topaz_steps_progress" />
+    <java-symbol type="string" name="topaz_steps_active" />
+    <java-symbol type="string" name="topaz_steps_paused" />
+    <java-symbol type="string" name="topaz_steps_unavailable" />
+</resources>

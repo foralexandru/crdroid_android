@@ -1,0 +1,72 @@
+--- a/frameworks/base/packages/SettingsProvider/res/values/defaults.xml
++++ b/frameworks/base/packages/SettingsProvider/res/values/defaults.xml
+@@ -162,6 +162,7 @@
+
+     <!-- Default for Settings.Global.WIFI_SCAN_ALWAYS_AVAILABLE -->
+     <integer name="def_wifi_scan_always_available">0</integer>
++    <integer name="def_ble_scan_always_available">0</integer>
+
+     <!-- Default for Settings.Secure.LOCK_SCREEN_SHOW_NOTIFICATIONS, 1==on -->
+     <integer name="def_lock_screen_show_notifications">1</integer>
+@@ -182,7 +183,7 @@
+     <string name="def_device_name_simple">%1$s</string>
+
+     <!-- Default for Settings.Secure.WAKE_GESTURE_ENABLED -->
+-    <bool name="def_wake_gesture_enabled">true</bool>
++    <bool name="def_wake_gesture_enabled">false</bool>
+
+     <!-- Default state of tap to wake -->
+     <bool name="def_double_tap_to_wake">true</bool>
+@@ -206,7 +207,7 @@
+     <string name="def_backup_manager_constants"></string>
+
+     <!-- Default setting for Settings.Global.MOBILE_DATA_ALWAYS_ON -->
+-    <bool name="def_mobile_data_always_on">true</bool>
++    <bool name="def_mobile_data_always_on">false</bool>
+
+     <!-- Default for Settings.Secure.BACKUP_LOCAL_TRANSPORT_PARAMETERS -->
+     <string name="def_backup_local_transport_parameters"></string>
+--- a/frameworks/base/packages/SettingsProvider/src/com/android/providers/settings/DatabaseHelper.java
++++ b/frameworks/base/packages/SettingsProvider/src/com/android/providers/settings/DatabaseHelper.java
+@@ -2448,6 +2448,8 @@
+
+             loadIntegerSetting(stmt, Settings.Global.WIFI_SCAN_ALWAYS_AVAILABLE,
+                     R.integer.def_wifi_scan_always_available);
++            loadIntegerSetting(stmt, Settings.Global.BLE_SCAN_ALWAYS_AVAILABLE,
++                    R.integer.def_ble_scan_always_available);
+
+             loadIntegerSetting(stmt, Global.HEADS_UP_NOTIFICATIONS_ENABLED,
+                     R.integer.def_heads_up_enabled);
+--- a/frameworks/base/core/res/res/values/config.xml
++++ b/frameworks/base/core/res/res/values/config.xml
+@@ -3041,7 +3041,7 @@
+
+     <!-- Control whether the pickup gesture is enabled by default. This value will be used
+      during initialization when the setting is still null. -->
+-    <bool name="config_dozePickupGestureEnabled">true</bool>
++    <bool name="config_dozePickupGestureEnabled">false</bool>
+
+     <!-- Control whether doze is enabled by default. This value will be used during initialization
+      when the setting is still null. -->
+--- a/packages/modules/Connectivity/nearby/service/java/com/android/server/nearby/NearbyConfiguration.java
++++ b/packages/modules/Connectivity/nearby/service/java/com/android/server/nearby/NearbyConfiguration.java
+@@ -166,7 +166,7 @@
+                 mRefactorDiscoveryManager = getDeviceConfigBoolean(
+                         NEARBY_REFACTOR_DISCOVERY_MANAGER, false /* defaultValue */);
+                 mEnableBleInInit = getDeviceConfigBoolean(
+-                        NEARBY_ENABLE_BLE_IN_INIT, true /* defaultValue */);
++                        NEARBY_ENABLE_BLE_IN_INIT, false /* defaultValue */);
+             }
+         }
+     }
+--- a/packages/apps/crDroidSettings/src/com/crdroid/settings/fragments/about/DonateReceiver.java
++++ b/packages/apps/crDroidSettings/src/com/crdroid/settings/fragments/about/DonateReceiver.java
+@@ -93,7 +93,7 @@
+         );
+         long triggerAt = SystemClock.elapsedRealtime() + delayMinutes * 60_000L;
+         am.cancel(pi);
+-        am.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pi);
++        am.setWindow(AlarmManager.ELAPSED_REALTIME, triggerAt, 30 * 60_000L, pi);
+     }
+
+     private void showDonateNotification(Context ctx) {

@@ -1,0 +1,287 @@
+--- a/frameworks/base/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java
++++ b/frameworks/base/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java
+@@ -1413,6 +1413,11 @@
+                 tint = getDebugScrimTint(scrimView);
+             }
+
++            // Preserve visibility callbacks even if the visual attributes are unchanged.
++            if (scrimView.getTint() == tint && scrimView.getViewAlpha() == alpha) {
++                dispatchScrimsVisible();
++                return;
++            }
+             TrackTracer.instantForGroup("scrim", getScrimName(scrimView) + "_alpha",
+                     (int) (alpha * 255));
+             TrackTracer.instantForGroup("scrim", getScrimName(scrimView) + "_tint",
+--- a/frameworks/base/packages/SystemUI/src/com/android/systemui/statusbar/NotificationShadeDepthController.kt
++++ b/frameworks/base/packages/SystemUI/src/com/android/systemui/statusbar/NotificationShadeDepthController.kt
+@@ -256,6 +256,7 @@
+         }
+
+     private fun computeBlurAndZoomOut(): Pair<Int, Float> {
++        if (!blurUtils.supportsBlursOnWindows()) return Pair(0, 0f)
+         val animationRadius =
+             MathUtils.constrain(
+                 shadeAnimation.radius,
+@@ -301,10 +302,6 @@
+             if (!Flags.notificationShadeBlur()) {
+                 blur = 0
+             }
+-        }
+-
+-        if (!blurUtils.supportsBlursOnWindows()) {
+-            blur = 0
+         }
+
+         if (zoomOut.isNaN()) {
+@@ -662,6 +659,7 @@
+     }
+
+     private fun animateBlur(blur: Boolean, velocity: Float) {
++        if (!blurUtils.supportsBlursOnWindows()) return
+         isBlurred = blur
+
+         val targetBlurNormalized =
+@@ -676,6 +674,9 @@
+     }
+
+     private fun scheduleUpdate() {
++        // With both effects disabled, avoid posting a zoom callback on every frame.
++        if (!blurUtils.supportsBlursOnWindows() && lastAppliedBlur == 0 &&
++            zoomOutCalculatedFromShadeRadius == 0f) return
+         val (blur, zoomOutFromShadeRadius) = computeBlurAndZoomOut()
+         zoomOutCalculatedFromShadeRadius = zoomOutFromShadeRadius
+
+--- a/frameworks/base/packages/SystemUI/src/com/android/systemui/statusbar/policy/Clock.java
++++ b/frameworks/base/packages/SystemUI/src/com/android/systemui/statusbar/policy/Clock.java
+@@ -493,6 +493,19 @@
+         }
+     }
+
++    @Override
++    public void onVisibilityAggregated(boolean visible) {
++        super.onVisibilityAggregated(visible);
++        if (mSecondsHandler == null) return;
++        mSecondsHandler.removeCallbacks(mSecondTick);
++        if (visible && mAttached && getDisplay() != null
++                && getDisplay().getState() == Display.STATE_ON) {
++            updateClock();
++            mSecondsHandler.postAtTime(mSecondTick,
++                    SystemClock.uptimeMillis() / 1000 * 1000 + 1000);
++        }
++    }
++
+     private void updateShowSeconds() {
+         if (mShowSeconds) {
+             // Wait until we have a display to start trying to show seconds.
+@@ -696,7 +709,8 @@
+                     mSecondsHandler.removeCallbacks(mSecondTick);
+                 }
+             } else if (Intent.ACTION_SCREEN_ON.equals(action)) {
+-                if (mSecondsHandler != null) {
++                if (mSecondsHandler != null && isShown()) {
++                    mSecondsHandler.removeCallbacks(mSecondTick);
+                     mSecondsHandler.postAtTime(mSecondTick,
+                             SystemClock.uptimeMillis() / 1000 * 1000 + 1000);
+                 }
+@@ -707,6 +721,8 @@
+     private final Runnable mSecondTick = new Runnable() {
+         @Override
+         public void run() {
++            if (mSecondsHandler == null || !mAttached || !isShown()
++                    || getWindowVisibility() != VISIBLE) return;
+             if (mCalendar != null) {
+                 updateClock();
+             }
+--- a/frameworks/base/packages/SystemUI/src/com/android/systemui/crdroid/batterybar/BatteryBar.java
++++ b/frameworks/base/packages/SystemUI/src/com/android/systemui/crdroid/batterybar/BatteryBar.java
+@@ -179,6 +179,9 @@
+             return;
+
+         mAttached = false;
++        stop();
++        // Both children are recreated on attach.
++        removeAllViews();
+
+         Dependency.get(TunerService.class).removeTunable(this);
+         getContext().unregisterReceiver(mIntentReceiver);
+@@ -276,8 +279,18 @@
+     }
+
+     @Override
++    public void onVisibilityAggregated(boolean visible) {
++        super.onVisibilityAggregated(visible);
++        if (!mAttached || mChargerLayout == null) return;
++        if (!visible) stop();
++        else if (mBatteryCharging && mBatteryLevel < 100) start();
++    }
++
++    @Override
+     public void start() {
+-        if (!shouldAnimateCharging)
++        if (isAnimating || !mAttached || !shouldAnimateCharging || mLocation <= 0
++                || !isShown() || getWindowVisibility() != View.VISIBLE || getDisplay() == null
++                || getDisplay().getState() != android.view.Display.STATE_ON)
+             return;
+
+         if (vertical) {
+--- a/frameworks/base/packages/SystemUI/src/com/android/systemui/statusbar/NetworkTraffic.java
++++ b/frameworks/base/packages/SystemUI/src/com/android/systemui/statusbar/NetworkTraffic.java
+@@ -115,6 +115,14 @@
+     private int mRefreshInterval = 2;
+
+     private boolean mAttached;
++    private boolean mTracking;
++    private final android.content.BroadcastReceiver mScreenReceiver =
++            new android.content.BroadcastReceiver() {
++                @Override
++                public void onReceive(Context context, android.content.Intent intent) {
++                    updateTracking();
++                }
++            };
+     private boolean mHideArrows;
+
+     private boolean mVisible = true;
+@@ -160,6 +168,7 @@
+         mTrafficHandler = new Handler(mContext.getMainLooper()) {
+             @Override
+             public void handleMessage(Message msg) {
++                if (!mTracking) return;
+                 switch (msg.what) {
+                     case MESSAGE_TYPE_PERIODIC_REFRESH:
+                         recalculateStats();
+@@ -281,7 +290,7 @@
+                 }
+
+                 // Schedule periodic refresh
+-                if (mEnabled && mAttached) {
++                if (mTracking && mHasValidatedInternet && mVisibleState == STATE_ICON) {
+                     mTrafficHandler.sendEmptyMessageDelayed(MESSAGE_TYPE_PERIODIC_REFRESH,
+                             mRefreshInterval * 1000);
+                 }
+@@ -396,8 +405,10 @@
+
+     @Override
+     public void setVisibleState(int state, boolean animate) {
++        if (mVisibleState == state) return;
+         mVisibleState = state;
+         updateVisibility();
++        updateViews();
+     }
+
+     // Network tracking related variables
+@@ -487,9 +498,11 @@
+             tunerService.addTunable(this, NETWORK_TRAFFIC_REFRESH_INTERVAL);
+             tunerService.addTunable(this, NETWORK_TRAFFIC_HIDEARROW);
+
+-            mHasValidatedInternet = hasValidatedInternet(mConnectivityManager.getActiveNetwork());
+-            mConnectivityManager.registerNetworkCallback(mRequest, mNetworkCallback);
+-            mConnectivityManager.registerDefaultNetworkCallback(mDefaultNetworkCallback);
++            android.content.IntentFilter filter =
++                    new android.content.IntentFilter(android.content.Intent.ACTION_SCREEN_ON);
++            filter.addAction(android.content.Intent.ACTION_SCREEN_OFF);
++            mContext.registerReceiver(mScreenReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
++            updateTracking();
+
+             Dependency.get(DarkIconDispatcher.class).addDarkReceiver(this);
+
+@@ -501,14 +514,14 @@
+     protected void onDetachedFromWindow() {
+         super.onDetachedFromWindow();
+         if (mAttached) {
++            mAttached = false;
++            mContext.unregisterReceiver(mScreenReceiver);
++            updateTracking();
+             clearHandlerCallbacks();
+-            mConnectivityManager.unregisterNetworkCallback(mDefaultNetworkCallback);
+-            mConnectivityManager.unregisterNetworkCallback(mNetworkCallback);
+             Dependency.get(DarkIconDispatcher.class).removeDarkReceiver(this);
+             Dependency.get(TunerService.class).removeTunable(this);
+             mDrawable = null;
+             setCompoundDrawables(null, null, null, null);
+-            mAttached = false;
+         }
+     }
+
+@@ -567,6 +580,8 @@
+                     setElegantTextHeight(false);
+                     setIncludeFontPadding(false);
+                 }
++                updateTracking();
++                updateVisibility();
+                 updateViews();
+                 break;
+             case NETWORK_TRAFFIC_MODE:
+@@ -607,15 +622,45 @@
+         }
+     }
+
++    private void updateTracking() {
++        // Auto-hide still needs samples while there is a validated connection.
++        boolean track = mAttached && mEnabled
++                && mContext.getSystemService(android.os.PowerManager.class).isInteractive()
++                && getWindowVisibility() == View.VISIBLE;
++        if (track == mTracking) return;
++        mTracking = track;
++        mNetworksChanged = true;
++        if (track) {
++            mHasValidatedInternet = hasValidatedInternet(mConnectivityManager.getActiveNetwork());
++            mConnectivityManager.registerNetworkCallback(mRequest, mNetworkCallback, mTrafficHandler);
++            mConnectivityManager.registerDefaultNetworkCallback(mDefaultNetworkCallback, mTrafficHandler);
++            updateViews();
++        } else {
++            mConnectivityManager.unregisterNetworkCallback(mDefaultNetworkCallback);
++            mConnectivityManager.unregisterNetworkCallback(mNetworkCallback);
++            clearHandlerCallbacks();
++            mLinkPropertiesMap.clear();
++            mIsActive = false;
++            updateVisibility();
++        }
++    }
++
++    @Override
++    protected void onWindowVisibilityChanged(int visibility) {
++        super.onWindowVisibilityChanged(visibility);
++        if (mAttached) updateTracking();
++    }
++
+     private void updateViews() {
+-        if (mEnabled) {
++        if (mTracking) {
+             mTrafficHandler.removeMessages(MESSAGE_TYPE_UPDATE_VIEW);
+             mTrafficHandler.sendEmptyMessageDelayed(MESSAGE_TYPE_UPDATE_VIEW, 1000);
+         }
+     }
+
+     private void clearHandlerCallbacks() {
+-        mTrafficHandler.removeCallbacksAndMessages(null);
++        mTrafficHandler.removeMessages(MESSAGE_TYPE_UPDATE_VIEW);
++        mTrafficHandler.removeMessages(MESSAGE_TYPE_PERIODIC_REFRESH);
+     }
+
+     private void setTrafficDrawable() {
+--- a/frameworks/base/packages/SystemUI/src/com/android/systemui/qs/tileimpl/QSTileImpl.java
++++ b/frameworks/base/packages/SystemUI/src/com/android/systemui/qs/tileimpl/QSTileImpl.java
+@@ -240,7 +240,11 @@
+     }
+
+     protected long getStaleTimeout() {
+-        return DEFAULT_STALE_TIMEOUT;
++        // Listening immediately refreshes the tile. Space out maintenance
++        // refreshes only when no real client is observing a native tile.
++        return mListeners.isEmpty()
++                || (mListeners.size() == 1 && mListeners.contains(mStaleListener))
++                ? 3 * DEFAULT_STALE_TIMEOUT : DEFAULT_STALE_TIMEOUT;
+     }
+
+     @VisibleForTesting
+@@ -462,7 +466,9 @@
+         }
+         mHandler.removeMessages(H.STALE);
+         mHandler.sendEmptyMessageDelayed(H.STALE, getStaleTimeout());
+-        setListening(mStaleListener, false);
++        if (mListeners.contains(mStaleListener)) {
++            setListening(mStaleListener, false);
++        }
+     }
+
+     private void handleStateChanged() {

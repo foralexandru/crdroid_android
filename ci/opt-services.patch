@@ -1,0 +1,331 @@
+--- a/packages/apps/Updater/app/src/main/java/org/lineageos/updater/data/CheckInterval.kt
++++ b/packages/apps/Updater/app/src/main/java/org/lineageos/updater/data/CheckInterval.kt
+@@ -15,5 +15,5 @@
+
+     companion object {
+-        val default = DAILY
++        val default = WEEKLY
+
+         fun fromStorageValue(value: String?) =
+--- a/packages/apps/crDroidSettings/src/com/crdroid/settings/fragments/misc/PifAutoRefresh.kt
++++ b/packages/apps/crDroidSettings/src/com/crdroid/settings/fragments/misc/PifAutoRefresh.kt
+@@ -59,5 +59,5 @@
+
+     fun isEnabled(context: Context): Boolean =
+-        Settings.Secure.getInt(context.contentResolver, ENABLED_KEY, 1) == 1
++        Settings.Secure.getInt(context.contentResolver, ENABLED_KEY, 0) == 1
+
+     fun setEnabled(context: Context, enabled: Boolean) {
+--- a/packages/apps/crDroidSettings/src/com/crdroid/settings/fragments/misc/KeyboxMonitor.kt
++++ b/packages/apps/crDroidSettings/src/com/crdroid/settings/fragments/misc/KeyboxMonitor.kt
+@@ -64,5 +64,5 @@
+
+     fun isEnabled(context: Context): Boolean =
+-        Settings.Secure.getInt(context.contentResolver, ENABLED_KEY, 1) == 1
++        Settings.Secure.getInt(context.contentResolver, ENABLED_KEY, 0) == 1
+
+     fun setEnabled(context: Context, enabled: Boolean) {
+--- a/packages/services/OmniJaws/app/src/main/java/org/omnirom/omnijaws/WeatherUpdateService.java
++++ b/packages/services/OmniJaws/app/src/main/java/org/omnirom/omnijaws/WeatherUpdateService.java
+@@ -122,4 +122,5 @@
+
+         if (!Config.isEnabled(this)) {
++            cancelUpdatePeriodic(this);
+             Log.w(TAG, "Service started, but not enabled ... stopping");
+             Intent errorIntent = new Intent(ACTION_ERROR);
+@@ -339,4 +340,5 @@
+     public static void scheduleUpdatePeriodic(Context context) {
+         cancelUpdatePeriodic(context);
++        if (!Config.isEnabled(context)) return;
+
+         if (DEBUG) Log.d(TAG, "scheduleUpdatePeriodic");
+--- a/frameworks/base/packages/SystemUI/src/com/android/systemui/weather/WeatherViewController.kt
++++ b/frameworks/base/packages/SystemUI/src/com/android/systemui/weather/WeatherViewController.kt
+@@ -45,10 +45,15 @@
+     private val settingsObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+         override fun onChange(selfChange: Boolean, uri: Uri?) {
+-            weatherSettingsFlow.value = getWeatherSettings()
++            val settings = getWeatherSettings()
++            if (settings.weatherEnabled != weatherSettingsFlow.value.weatherEnabled) {
++                unregisterSettingsObservers()
++                registerSettingsObservers(settings.weatherEnabled)
++            }
++            weatherSettingsFlow.value = settings
+         }
+     }
+
+     fun init() {
+-        registerSettingsObservers()
++        registerSettingsObservers(weatherSettingsFlow.value.weatherEnabled)
+         scope.launch {
+             weatherSettingsFlow.collectLatest { applyWeatherSettings(it) }
+@@ -56,7 +61,8 @@
+     }
+
+-    private fun registerSettingsObservers() {
++    private fun registerSettingsObservers(enabled: Boolean) {
+         val resolver = context.contentResolver
+         WEATHER_SETTING_KEYS.forEach { key ->
++            if (!enabled && key != LOCKSCREEN_WEATHER_ENABLED) return@forEach
+             resolver.registerContentObserver(
+                 Settings.System.getUriFor(key),
+--- a/packages/apps/crDroidSettings/src/com/crdroid/settings/fragments/ui/doze/Utils.java
++++ b/packages/apps/crDroidSettings/src/com/crdroid/settings/fragments/ui/doze/Utils.java
+@@ -92,4 +92,8 @@
+     }
+
++    static void serviceStopped() {
++        mServiceEnabled = false;
++    }
++
+     public static boolean enableService(Context context) {
+         if (!getTiltSensor(context) && !getPickupSensor(context) && !getProximitySensor(context))
+--- a/packages/apps/crDroidSettings/src/com/crdroid/settings/fragments/ui/doze/DozeService.java
++++ b/packages/apps/crDroidSettings/src/com/crdroid/settings/fragments/ui/doze/DozeService.java
+@@ -40,4 +40,5 @@
+         @Override
+         public void onReceive(Context context, Intent intent) {
++            if (stopIfUnused()) return;
+             if (intent.getAction().equals(Intent.ACTION_SCREEN_ON)) {
+                 onDisplayOn();
+@@ -70,5 +71,12 @@
+     public int onStartCommand(Intent intent, int flags, int startId) {
+         if (DEBUG) Log.d(TAG, "Starting service");
++        if (stopIfUnused()) return START_NOT_STICKY;
+         return START_STICKY;
++    }
++
++    private boolean stopIfUnused() {
++        if (Utils.sensorsEnabled(this) && !Utils.isDozeAlwaysOnEnabled(this)) return false;
++        stopSelf();
++        return true;
+     }
+
+@@ -76,4 +84,5 @@
+     public void onDestroy() {
+         if (DEBUG) Log.d(TAG, "Destroying service");
++        Utils.serviceStopped();
+         super.onDestroy();
+
+--- a/frameworks/base/services/core/java/com/android/server/wm/GameListManager.java
++++ b/frameworks/base/services/core/java/com/android/server/wm/GameListManager.java
+@@ -118,4 +118,8 @@
+     }
+
++    boolean hasGames() {
++        return !mGameList.isEmpty();
++    }
++
+     boolean isGame(String packageName) {
+         synchronized (mGameList) {
+--- a/frameworks/base/services/core/java/com/android/server/wm/GameSpaceService.java
++++ b/frameworks/base/services/core/java/com/android/server/wm/GameSpaceService.java
+@@ -66,5 +66,5 @@
+
+     public void onAppFocusChanged(ActivityRecord record, Task task) {
+-        if (record == null || record.packageName == null) {
++        if (!mGameListManager.hasGames() || record == null || record.packageName == null) {
+             return;
+         }
+@@ -76,5 +76,5 @@
+
+     public void removeTask(Task task) {
+-        if (task == null) {
++        if (task == null || !mGameListManager.hasGames()) {
+             return;
+         }
+@@ -102,4 +102,5 @@
+
+     public void onKeyguardChanged(boolean showing) {
++        if (!mGameListManager.hasGames()) return;
+         mHandler.post(() -> {
+             if (mCurrentGame == null) {
+@@ -122,5 +123,8 @@
+         mGameListManager.registerGameListObserver(mHandler);
+         mGameListManager.addListener(() -> mHandler.post(() -> {
+-            if (mCurrentGame != null && mGameListManager.isGame(mCurrentGame)) {
++            if (mCurrentGame != null && !mGameListManager.isGame(mCurrentGame)) {
++                mCurrentGame = null;
++                stopOverlay();
++            } else if (mCurrentGame != null) {
+                 mGameStateDispatcher.boostGame(mGameListManager.isGameInPerfMode(mCurrentGame));
+             }
+--- a/packages/apps/ColumbusService/src/org/protonaosp/columbus/BootReceiver.kt
++++ b/packages/apps/ColumbusService/src/org/protonaosp/columbus/BootReceiver.kt
+@@ -13,5 +13,6 @@
+ class BootReceiver : BroadcastReceiver() {
+     override fun onReceive(context: Context?, intent: Intent?) {
+-        Intent(context ?: return, ColumbusService::class.java).also { context.startService(it) }
++        context ?: return
++        if (context.getDePrefs().getEnabled(context)) context.syncColumbusService()
+     }
+ }
+--- a/packages/apps/ColumbusService/src/org/protonaosp/columbus/Preferences.kt
++++ b/packages/apps/ColumbusService/src/org/protonaosp/columbus/Preferences.kt
+@@ -45,4 +45,9 @@
+         }
+     }
++
++fun Context.syncColumbusService() {
++    val service = android.content.Intent(this, ColumbusService::class.java)
++    if (getDePrefs().getEnabled(this)) startService(service) else stopService(service)
++}
+
+ fun Context.getDePrefs(): SharedPreferences {
+--- a/packages/apps/ColumbusService/src/org/protonaosp/columbus/settings/SettingsFragment.kt
++++ b/packages/apps/ColumbusService/src/org/protonaosp/columbus/settings/SettingsFragment.kt
+@@ -39,4 +39,5 @@
+ import org.protonaosp.columbus.getDePrefs
+ import org.protonaosp.columbus.getEnabled
++import org.protonaosp.columbus.syncColumbusService
+ import org.protonaosp.columbus.getHapticIntensity
+ import org.protonaosp.columbus.getSensitivity
+@@ -123,4 +124,5 @@
+         when (key) {
+             keyEnabled -> {
++                _context.syncColumbusService()
+                 updateEnabled()
+                 updateActionState()
+--- a/packages/apps/ColumbusService/src/org/protonaosp/columbus/settings/ToggleTileService.kt
++++ b/packages/apps/ColumbusService/src/org/protonaosp/columbus/settings/ToggleTileService.kt
+@@ -13,4 +13,5 @@
+ import org.protonaosp.columbus.getDePrefs
+ import org.protonaosp.columbus.getEnabled
++import org.protonaosp.columbus.syncColumbusService
+
+ class ToggleTileService : TileService(), SharedPreferences.OnSharedPreferenceChangeListener {
+@@ -38,4 +39,5 @@
+         val newState = !prefs.getEnabled(this)
+         prefs.edit().putBoolean(getString(R.string.pref_key_enabled), newState).commit()
++        syncColumbusService()
+         update(newState)
+     }
+--- a/packages/apps/LMOFreeform/sidebar/app/src/main/java/com/libremobileos/sidebar/receiver/BootReceiver.kt
++++ b/packages/apps/LMOFreeform/sidebar/app/src/main/java/com/libremobileos/sidebar/receiver/BootReceiver.kt
+@@ -23,3 +23,4 @@
+         if (intent.action == BOOT) {
++            if (!SidebarMonitorService.isConfigured(context)) return
+             logger.d("Boot Completed")
+             context.startServiceAsUser(Intent(context, SidebarService::class.java), android.os.UserHandle(android.os.UserHandle.USER_CURRENT))
+@@ -31,3 +32,3 @@
+-            if (autoEnableEnabled || mainEnabled) {
++            if (autoEnableEnabled && !mainEnabled) {
+                 context.startServiceAsUser(Intent(context, SidebarMonitorService::class.java), android.os.UserHandle(android.os.UserHandle.USER_CURRENT))
+                 logger.d("Started SidebarMonitorService")
+--- a/packages/apps/LMOFreeform/sidebar/app/src/main/java/com/libremobileos/sidebar/receiver/GameSpaceReceiver.kt
++++ b/packages/apps/LMOFreeform/sidebar/app/src/main/java/com/libremobileos/sidebar/receiver/GameSpaceReceiver.kt
+@@ -22,4 +22,5 @@
+     override fun onReceive(context: Context, intent: Intent) {
+         logger.d("onReceive: ${intent.action}")
++        if (!com.libremobileos.sidebar.service.SidebarMonitorService.isConfigured(context)) return
+         val serviceIntent = Intent(context, SidebarService::class.java).apply {
+             action = intent.action
+--- a/packages/apps/LMOFreeform/sidebar/app/src/main/java/com/libremobileos/sidebar/service/SidebarMonitorService.kt
++++ b/packages/apps/LMOFreeform/sidebar/app/src/main/java/com/libremobileos/sidebar/service/SidebarMonitorService.kt
+@@ -137,4 +137,22 @@
+
+     companion object {
++        fun isConfigured(context: Context): Boolean {
++            val prefs = context.getSharedPreferences(SidebarApplication.CONFIG, Context.MODE_PRIVATE)
++            return prefs.getBoolean(SidebarService.SIDELINE, false) ||
++                prefs.getBoolean(KEY_AUTO_ENABLE_SELECTED_APPS, false)
++        }
++
++        fun syncServices(context: Context) {
++            val prefs = context.getSharedPreferences(SidebarApplication.CONFIG, Context.MODE_PRIVATE)
++            val manual = prefs.getBoolean(SidebarService.SIDELINE, false)
++            val auto = prefs.getBoolean(KEY_AUTO_ENABLE_SELECTED_APPS, false)
++            val sidebar = Intent(context, SidebarService::class.java)
++            val monitor = Intent(context, SidebarMonitorService::class.java)
++            prefs.edit().putBoolean(KEY_AUTO_ENABLED_TEMP, false).apply()
++            if (manual || auto) context.startService(sidebar) else context.stopService(sidebar)
++            if (auto && !manual) context.startService(monitor) else context.stopService(monitor)
++        }
++
++
+         const val KEY_AUTO_ENABLE_SELECTED_APPS = "sidebar_auto_enable_selected_apps"
+         const val KEY_AUTO_ENABLED_TEMP = "sidebar_auto_enabled_temp"
+--- a/packages/apps/LMOFreeform/sidebar/app/src/main/java/com/libremobileos/sidebar/service/SidebarService.kt
++++ b/packages/apps/LMOFreeform/sidebar/app/src/main/java/com/libremobileos/sidebar/service/SidebarService.kt
+@@ -121,4 +121,17 @@
+         }
+
++        if (!SidebarMonitorService.isConfigured(this)) {
++            stopSelf()
++            return START_NOT_STICKY
++        }
++        if (serviceStarted) {
++            when (intent?.action) {
++                ACTION_GAME_START -> isGameSpaceActive = true
++                ACTION_GAME_STOP -> isGameSpaceActive = false
++                else -> return START_STICKY
++            }
++            updateSidebarVisibility()
++            return START_STICKY
++        }
+         logger.d("starting service for user $userId")
+         viewModel = ServiceViewModel(application)
+--- a/packages/apps/LMOFreeform/sidebar/app/src/main/java/com/libremobileos/sidebar/ui/sidebar/SidebarSettingsPage.kt
++++ b/packages/apps/LMOFreeform/sidebar/app/src/main/java/com/libremobileos/sidebar/ui/sidebar/SidebarSettingsPage.kt
+@@ -65,10 +65,5 @@
+                     mainChecked.value = it
+                     viewModel.setSidebarEnabled(it)
+-                    val intent = Intent(context, SidebarMonitorService::class.java)
+-                    if (it || viewModel.getAutoEnableSelectedAppsEnabled()) {
+-                        context.startService(intent)
+-                    } else {
+-                        context.stopService(intent)
+-                    }
++                    SidebarMonitorService.syncServices(context)
+                 }
+             })
+@@ -85,10 +80,5 @@
+                         autoEnableChecked.value = it
+                         viewModel.setAutoEnableSelectedAppsEnabled(it)
+-                        val intent = Intent(context, SidebarMonitorService::class.java)
+-                        if (it || mainChecked.value) {
+-                            context.startService(intent)
+-                        } else {
+-                            context.stopService(intent)
+-                        }
++                        SidebarMonitorService.syncServices(context)
+                     }
+                 }
+--- a/frameworks/base/packages/SettingsProvider/src/com/android/providers/settings/DatabaseHelper.java
++++ b/frameworks/base/packages/SettingsProvider/src/com/android/providers/settings/DatabaseHelper.java
+@@ -2241,4 +2241,7 @@
+                     R.bool.def_install_non_market_apps);
+
++            // Only a new profile is known to have no print jobs from an earlier boot.
++            loadSetting(stmt, "topaz_print_used", 0);
++
+             loadBooleanSetting(stmt, Settings.Secure.WAKE_GESTURE_ENABLED,
+                     R.bool.def_wake_gesture_enabled);
+--- a/frameworks/base/services/print/java/com/android/server/print/PrintManagerService.java
++++ b/frameworks/base/services/print/java/com/android/server/print/PrintManagerService.java
+@@ -188,4 +188,8 @@
+             final long identity = Binder.clearCallingIdentity();
+             try {
++                if (isUnusedProfile(resolvedUserId)) {
++                    Settings.Secure.putIntForUser(mContext.getContentResolver(),
++                            "topaz_print_used", 1, resolvedUserId);
++                }
+                 return userState.print(printJobName, adapter, attributes,
+                         resolvedPackageName, resolvedAppId);
+@@ -1046,4 +1050,10 @@
+         }
+
++        private boolean isUnusedProfile(int userId) {
++            // Missing on upgrades. Keep normal stale-job cleanup in that case.
++            return Settings.Secure.getIntForUser(mContext.getContentResolver(),
++                    "topaz_print_used", 1, userId) == 0;
++        }
++
+         private void handleUserUnlocked(final int userId) {
+             // This code will touch the remote print spooler which
+@@ -1054,4 +1064,5 @@
+                     if (!mUserManager.isUserUnlockingOrUnlocked(userId)) return;
+
++                    if (isUnusedProfile(userId)) return;
+                     UserState userState;
+                     synchronized (mLock) {

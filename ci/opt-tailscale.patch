@@ -1,0 +1,29 @@
+--- a/frameworks/base/services/java/com/android/server/SystemServer.java
++++ b/frameworks/base/services/java/com/android/server/SystemServer.java
+@@ -3273,6 +3273,26 @@
+         mSystemServiceManager.startBootPhase(t, SystemService.PHASE_SYSTEM_SERVICES_READY);
+         t.traceEnd();
+
++        // The owner tile writes a durable global preference. Only system_server
++        // controls this specific init trigger. Never give the tile ctl.* access.
++        final String tailscaleKey = "topaz_tailscale_enabled";
++        final android.database.ContentObserver tailscaleObserver =
++                new android.database.ContentObserver(new android.os.Handler(Looper.getMainLooper())) {
++                    @Override
++                    public void onChange(boolean selfChange) {
++                        try {
++                            int enabled = Settings.Global.getInt(
++                                    mSystemContext.getContentResolver(), tailscaleKey, 0);
++                            SystemProperties.set("sys.topaz.tailscale", enabled == 1 ? "1" : "0");
++                        } catch (RuntimeException error) {
++                            Slog.e(TAG, "Failed to update tailscaled", error);
++                        }
++                    }
++                };
++        mSystemContext.getContentResolver().registerContentObserver(
++                Settings.Global.getUriFor(tailscaleKey), false, tailscaleObserver);
++        tailscaleObserver.onChange(false);
++
+         t.traceBegin("MakeWindowManagerServiceReady");
+         try {
+             wm.systemReady();

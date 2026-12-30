@@ -1,0 +1,54 @@
+--- a/frameworks/base/services/java/com/android/server/SystemServer.java
++++ b/frameworks/base/services/java/com/android/server/SystemServer.java
+@@ -1794,6 +1794,8 @@
+             wm.onInitReady();
+             t.traceEnd();
+
++            mSystemServiceManager.startService(TopazPedometerService.class);
++
+             t.traceBegin("StartGameSpaceService");
+             mSystemServiceManager.startService(GameSpaceService.class);
+             t.traceEnd();
+--- a/packages/apps/crDroidSettings/res/xml/crdroid_settings_misc.xml
++++ b/packages/apps/crDroidSettings/res/xml/crdroid_settings_misc.xml
+@@ -110,4 +110,28 @@
+         android:summary="@string/floating_rotation_button_summary"
+         android:defaultValue="true" />
+
++    <PreferenceCategory android:title="@string/topaz_steps_category">
++        <com.crdroid.settings.preferences.SecureSettingSwitchPreference
++            android:key="topaz_steps_enabled"
++            android:title="@string/topaz_steps_title"
++            android:summary="@string/topaz_steps_summary"
++            android:defaultValue="false" />
++
++        <com.crdroid.settings.preferences.SecureSettingSwitchPreference
++            android:key="topaz_steps_pause"
++            android:dependency="topaz_steps_enabled"
++            android:title="@string/topaz_steps_pause"
++            android:summary="@string/topaz_steps_pause_summary"
++            android:defaultValue="true" />
++
++        <com.crdroid.settings.preferences.SecureSettingListPreference
++            android:key="topaz_steps_cm"
++            android:dependency="topaz_steps_enabled"
++            android:title="@string/topaz_steps_length"
++            android:dialogTitle="@string/topaz_steps_length"
++            android:entries="@array/topaz_steps_lengths"
++            android:entryValues="@array/topaz_steps_cm_values"
++            android:defaultValue="55" />
++    </PreferenceCategory>
++
+ </PreferenceScreen>
+--- a/packages/apps/crDroidSettings/src/com/crdroid/settings/fragments/Miscellaneous.java
++++ b/packages/apps/crDroidSettings/src/com/crdroid/settings/fragments/Miscellaneous.java
+@@ -117,6 +117,9 @@
+                 Settings.System.POCKET_JUDGE, 0, UserHandle.USER_CURRENT);
+         LineageSettings.System.putIntForUser(resolver,
+                 LineageSettings.System.AUTO_BRIGHTNESS_ONE_SHOT, 0, UserHandle.USER_CURRENT);
++        Settings.Secure.putIntForUser(resolver, "topaz_steps_enabled", 0, UserHandle.USER_CURRENT);
++        Settings.Secure.putIntForUser(resolver, "topaz_steps_pause", 1, UserHandle.USER_CURRENT);
++        Settings.Secure.putIntForUser(resolver, "topaz_steps_cm", 55, UserHandle.USER_CURRENT);
+         SensorBlock.reset(mContext);
+     }
+

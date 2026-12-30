@@ -1,0 +1,126 @@
+--- a/frameworks/base/services/core/java/com/android/server/display/color/ColorDisplayService.java
++++ b/frameworks/base/services/core/java/com/android/server/display/color/ColorDisplayService.java
+@@ -431,6 +431,9 @@
+                     final String setting = uri == null ? null : uri.getLastPathSegment();
+                     if (setting != null) {
+                         switch (setting) {
++                            case TOPAZ_RED_FILTER:
++                                updateTopazRedFilter();
++                                break;
+                             case Secure.NIGHT_DISPLAY_ACTIVATED:
+                                 final boolean activated = mNightDisplayTintController
+                                         .isActivatedSetting();
+@@ -496,12 +499,33 @@
+         }
+    }
+
++    private static final String TOPAZ_RED_FILTER = "topaz_red_filter";
++    // Compose after Night Light and accessibility transforms. Map every primary
++    // into red so that green and blue UI elements remain visible.
++    private static final int LEVEL_TOPAZ_RED = 75;
++    private static final float[] TOPAZ_RED_MATRIX = {
++            0.30f, 0, 0, 0,
++            0.55f, 0, 0, 0,
++            0.15f, 0, 0, 0,
++            0,     0, 0, 1
++    };
++
++    private void updateTopazRedFilter() {
++        boolean enabled = Secure.getIntForUser(getContext().getContentResolver(),
++                TOPAZ_RED_FILTER, 0, mCurrentUser) != 0;
++        getLocalService(DisplayTransformManager.class).setColorMatrix(
++                LEVEL_TOPAZ_RED, enabled ? TOPAZ_RED_MATRIX : null);
++    }
++
+     private void setUp() {
+         Slog.d(TAG, "setUp: currentUser=" + mCurrentUser);
+
+         // Listen for external changes to any of the settings.
+         createContentObserver();
+         final ContentResolver cr = getContext().getContentResolver();
++        cr.registerContentObserver(Secure.getUriFor(TOPAZ_RED_FILTER),
++                false, mContentObserver, mCurrentUser);
++        updateTopazRedFilter();
+         cr.registerContentObserver(Secure.getUriFor(Secure.NIGHT_DISPLAY_ACTIVATED),
+                 false /* notifyForDescendants */, mContentObserver, mCurrentUser);
+         cr.registerContentObserver(Secure.getUriFor(Secure.NIGHT_DISPLAY_COLOR_TEMPERATURE),
+@@ -609,6 +633,7 @@
+     }
+
+     private void tearDown() {
++        getLocalService(DisplayTransformManager.class).setColorMatrix(LEVEL_TOPAZ_RED, null);
+         Slog.d(TAG, "tearDown: currentUser=" + mCurrentUser);
+
+         if (mContentObserver != null) {
+--- a/frameworks/base/services/core/java/com/android/server/display/LocalDisplayAdapter.java
++++ b/frameworks/base/services/core/java/com/android/server/display/LocalDisplayAdapter.java
+@@ -59,6 +59,7 @@
+ import com.android.internal.util.function.pooled.PooledLambda;
+ import com.android.server.LocalServices;
+ import com.android.server.display.color.ColorDisplayService;
++import com.android.server.display.color.DisplayTransformManager;
+ import com.android.server.display.feature.DisplayManagerFlags;
+ import com.android.server.display.mode.DisplayModeDirector;
+ import com.android.server.display.notifications.DisplayNotificationManager;
+@@ -247,6 +248,36 @@
+         private float mBrightnessState = PowerManager.BRIGHTNESS_INVALID_FLOAT;
+         private float mSdrBrightnessState = PowerManager.BRIGHTNESS_INVALID_FLOAT;
+         private float mCurrentHdrSdrRatio = Float.NaN;
++        private static final int LEVEL_TOPAZ_DIM = 60;
++        private float mTopazDimGain = 1f;
++
++        // Extend the low end of the slider without lowering the panel's minimum
++        // drive level. Follow the animated brightness, including automatic changes.
++        private void updateTopazDimming(int state, float brightness) {
++            if (!mIsFirstDisplay || !mStaticDisplayInfo.isInternal) return;
++            final float minimum = 0.00342131f;
++            final float transition = 0.015f;
++            float gain = 1f;
++            if (state == Display.STATE_ON && brightness >= 0f && brightness < transition) {
++                float t = Math.max(0f, (brightness - minimum) / (transition - minimum));
++                gain = 0.06f + 0.94f * t;
++            }
++            if (gain == 1f && mTopazDimGain == 1f) return;
++            DisplayTransformManager manager = LocalServices.getService(DisplayTransformManager.class);
++            if (manager == null) return;
++            if (!manager.needsLinearColorMatrix()) {
++                gain = (float) Math.pow(gain, 1.0 / 2.2);
++            }
++            if (gain == mTopazDimGain) return;
++            manager.setColorMatrix(LEVEL_TOPAZ_DIM, gain == 1f ? null : new float[] {
++                    gain, 0, 0, 0,
++                    0, gain, 0, 0,
++                    0, 0, gain, 0,
++                    0, 0, 0, 1
++            });
++            mTopazDimGain = gain;
++        }
++
+         private int mDefaultModeId = INVALID_MODE_ID;
+         private int mSystemPreferredModeId = INVALID_MODE_ID;
+         private int mDefaultModeGroup;
+@@ -960,6 +991,7 @@
+                             }
+                         }
+
++                        updateTopazDimming(state, brightnessState);
+                         // Apply brightness changes given that we are in a non-suspended state.
+                         if (brightnessChanged) {
+                             setDisplayBrightness(brightnessState, sdrBrightnessState);
+--- a/frameworks/base/packages/SystemUI/res/values/config.xml
++++ b/frameworks/base/packages/SystemUI/res/values/config.xml
+@@ -80,12 +80,12 @@
+
+     <!-- The default tiles to display in QuickSettings-->
+     <string name="quick_settings_tiles_default" translatable="false">
+-        internet,bt,dnd,cast,flashlight,airplane,rotation,wallet,alarm,controls,screenrecord,battery
++        internet,bt,dnd,cast,flashlight,airplane,rotation,wallet,alarm,controls,screenrecord,battery,custom(org.topaz.redfilter/.RedFilterTile),custom(org.topaz.redfilter/.TailscaleTile)
+     </string>
+
+     <!-- The default tiles to display in QuickSettings after the internet tile split-->
+     <string name="quick_settings_tiles_default_split" translatable="false">
+-        wifi,bt,cell,cast,dnd,wallet,airplane,rotation,flashlight,battery,alarm,controls,screenrecord
++        wifi,bt,cell,cast,dnd,wallet,airplane,rotation,flashlight,battery,alarm,controls,screenrecord,custom(org.topaz.redfilter/.RedFilterTile),custom(org.topaz.redfilter/.TailscaleTile)
+     </string>
+
+     <!-- The default large tiles in Quick Settings after the internet tile split -->

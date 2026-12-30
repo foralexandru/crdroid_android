@@ -1,0 +1,32 @@
+--- a/frameworks/base/core/res/res/values/config.xml
++++ b/frameworks/base/core/res/res/values/config.xml
+@@ -3939,14 +3939,14 @@
+     <string name="config_defaultNetworkScorerPackageName"></string>
+
+     <!-- The amount to scale fullscreen snapshots for Overview and snapshot starting windows. -->
+-    <item name="config_highResTaskSnapshotScale" format="float" type="dimen">1.0</item>
++    <item name="config_highResTaskSnapshotScale" format="float" type="dimen">0.8</item>
+
+     <!-- The amount to scale reduced scale snapshots for Overview and snapshot starting windows.
+          Reduced scale snapshots are loaded before full screen snapshots to improve load times and
+          minimize the chance the user will see an empty task card. If set to 0, reduced scale
+          snapshots are disabled, and snapshots will only be stored at config_highResTaskSnapshotScale
+          -->
+-    <item name="config_lowResTaskSnapshotScale" format="float" type="dimen">0.5</item>
++    <item name="config_lowResTaskSnapshotScale" format="float" type="dimen">0.4</item>
+
+     <!-- Feature flag to store TaskSnapshot in 16 bit pixel format to save memory. -->
+     <bool name="config_use16BitTaskSnapshotPixelFormat">false</bool>
+@@ -8003,10 +8003,10 @@
+     <bool name="config_supportContextualModeSync">true</bool>
+
+      <!-- Whether to enable app launch blur -->
+-    <bool name="config_enableAppLaunchBlur">true</bool>
++    <bool name="config_enableAppLaunchBlur">false</bool>
+
+      <!-- Whether to enable blur expansion (surface blurs) -->
+-    <bool name="config_enableBlurExpansion">true</bool>
++    <bool name="config_enableBlurExpansion">false</bool>
+
+     <!-- Whether the native_serial service is supported by this device. -->
+     <bool name="config_supportNativeSerialService">false</bool>

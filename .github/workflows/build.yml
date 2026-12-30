@@ -6,8 +6,8 @@ on:
       variant:
         description: Build variant
         type: choice
-        options: [userdebug, user, eng]
-        default: userdebug
+        options: [user, userdebug, eng]
+        default: user
       target:
         description: make target
         default: bacon
@@ -239,6 +239,50 @@ jobs:
             -f variant="${{ inputs.variant }}" -f target="${{ inputs.target }}" \
             -f wait_for_fix="${{ inputs.wait_for_fix }}" -f chain_left="$next"
           echo "::notice::Started the next run (chain_left=$next); it waits for this one to finish."
+
+      - name: Verify topaz files before publishing
+        if: success()
+        working-directory: /build/src
+        run: |
+          python3 "$GITHUB_WORKSPACE/manifests/ci/ios_media.py" --verify "out/target/product/$DEVICE"
+          src=vendor/topazaddons
+          dest=out/target/product/$DEVICE/system_ext
+          cmp "$src/GmsCore.apk" "$dest/app/TopazGmsCore/TopazGmsCore.apk"
+          cmp "$src/Companion.apk" "$dest/app/TopazCompanion/TopazCompanion.apk"
+          for lib in "$src"/jni/*.so; do
+            cmp "$lib" "$dest/app/TopazGmsCore/lib/arm64/${lib##*/}"
+          done
+          for bin in tailscale tailscaled; do
+            cmp "$src/$bin-arm64" "$dest/bin/$bin"
+          done
+          grep -Fq 'stop tailscaled' "$dest/etc/init/tailscaled.rc"
+          cmp "$src/microg.xml" "$dest/etc/microg.xml"
+          vendor=out/target/product/$DEVICE/vendor
+          test -s "$vendor/etc/permissions/android.hardware.sensor.stepdetector.xml"
+          grep -Fq 'zramsize=60%' "$vendor/etc/fstab.zram"
+          grep -Fq 'comp_algorithm lz4' "$vendor/etc/init/hw/init.qcom.rc"
+          grep -Fq 'vm/swappiness 110' "$vendor/etc/init/hw/init.target.rc"
+          props="$vendor/build.prop"
+          if [[ ! -f "$props" ]]; then props="$vendor/etc/build.prop"; fi
+          grep -Fxq 'dalvik.vm.background-dex2oat-threads=4' "$props"
+          grep -Fxq 'pm.dexopt.bg-dexopt=speed-profile' "$props"
+          grep -Fxq 'ro.lmk.kill_timeout_ms=50' "$props"
+          grep -Fxq 'persist.vendor.sensors.debug.ssc_qmi_debug=false' "$props"
+          system_props="out/target/product/$DEVICE/system/build.prop"
+          if [[ ! -f "$system_props" ]]; then system_props="out/target/product/$DEVICE/system/etc/build.prop"; fi
+          test -s "$system_props"
+          if grep -Eq '^ro\.lmk\.kill_timeout_ms=' "$system_props"; then
+            echo "::error::Duplicate system LMKD timeout"
+            exit 1
+          fi
+          if grep -E '^(ro\.config\.avoid_gfx_accel|debug\.sf\.predict_hwc_composition_strategy|ro\.surface_flinger\.enable_frame_rate_override)=' "$props"; then
+            echo "::error::Unexpected vendor graphics override"
+            exit 1
+          fi
+          test -s "$dest/etc/tailscale-notice.txt"
+          test -s "$dest/app/TopazRedFilter/TopazRedFilter.apk"
+          grep -Fq 'write /sys/class/mi_display/disp-DSI-0/disp_param "8 1"' \
+            out/target/product/$DEVICE/vendor/etc/init/hw/init.target.rc
 
       - name: Publish ROM to a release
         if: success()

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="topaz_steps_category">Pedometer</string>
+    <string name="topaz_steps_title">Count steps</string>
+    <string name="topaz_steps_summary">Show daily progress toward 10,000 steps in a silent notification. Resets at 6 AM.</string>
+    <string name="topaz_steps_pause">Pause overnight</string>
+    <string name="topaz_steps_pause_summary">Stop counting from 9 PM to 6 AM local time</string>
+    <string name="topaz_steps_length">Step length</string>
+    <string-array name="topaz_steps_lengths">
+        <item>0.35 m</item>
+        <item>0.40 m</item>
+        <item>0.45 m</item>
+        <item>0.50 m</item>
+        <item>0.55 m</item>
+        <item>0.60 m</item>
+        <item>0.65 m</item>
+        <item>0.70 m</item>
+        <item>0.75 m</item>
+        <item>0.80 m</item>
+        <item>0.85 m</item>
+        <item>0.90 m</item>
+        <item>0.95 m</item>
+        <item>1.00 m</item>
+    </string-array>
+    <string-array name="topaz_steps_cm_values" translatable="false">
+        <item>35</item>
+        <item>40</item>
+        <item>45</item>
+        <item>50</item>
+        <item>55</item>
+        <item>60</item>
+        <item>65</item>
+        <item>70</item>
+        <item>75</item>
+        <item>80</item>
+        <item>85</item>
+        <item>90</item>
+        <item>95</item>
+        <item>100</item>
+    </string-array>
+</resources>

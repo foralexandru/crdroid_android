@@ -1,0 +1,2 @@
+/(system_ext|system/system_ext)/bin/tailscaled    u:object_r:topaz_tailscaled_exec:s0
+/data/misc/tailscale(/.*)?                       u:object_r:topaz_tailscale_data_file:s0

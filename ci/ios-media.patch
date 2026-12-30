@@ -1,0 +1,81 @@
+--- a/external/noto-fonts/emoji-compat/Android.bp
++++ b/external/noto-fonts/emoji-compat/Android.bp
+@@ -51,12 +51,7 @@
+     dist: {
+         targets: ["droidcore"],
+     },
+-    src: select(release_flag("RELEASE_PACKAGE_EMOJI_FONT_VERSION"), {
+-        "2.042": "font/2.042/Noto-COLRv1-noflags.ttf",
+-        "2.047": "font/2.047/Noto-COLRv1-noflags.ttf",
+-        "2.051": "font/2.051/Noto-COLRv1-noflags.ttf",
+-        default: "font/2.047/Noto-COLRv1-noflags.ttf",
+-    }),
++    src: "TopazEmoji.ttf",
+ }
+
+ prebuilt_font {
+--- a/vendor/lineage/config/common.mk
++++ b/vendor/lineage/config/common.mk
+@@ -269,7 +269,7 @@
+ endif
+
+ # Audio files
+-$(call inherit-product, vendor/lineage/audio/audio.mk)
++$(call inherit-product, vendor/topazmedia/media.mk)
+
+ # SetupWizard
+ PRODUCT_PRODUCT_PROPERTIES += \
+--- a/vendor/lineage/config/common_mobile.mk
++++ b/vendor/lineage/config/common_mobile.mk
+@@ -1,17 +1,10 @@
+ # Inherit common mobile Lineage stuff
+ $(call inherit-product, vendor/lineage/config/common.mk)
+
+-# Include AOSP audio files
+-$(call inherit-product-if-exists, frameworks/base/data/sounds/AudioPackage14.mk)
+-include vendor/lineage/config/aosp_audio.mk
+-
+-# Include Lineage audio files
+-include vendor/lineage/config/lineage_audio.mk
+-
+ # Default notification/alarm sounds
+ PRODUCT_PRODUCT_PROPERTIES += \
+-    ro.config.notification_sound=Argon.ogg \
+-    ro.config.alarm_alert=Hassium.ogg
++    ro.config.notification_sound=IOSDefaultMessageNotification.ogg \
++    ro.config.alarm_alert=IOSDefaultAlarm.ogg
+
+ # Apps
+ PRODUCT_PACKAGES += \
+--- a/vendor/lineage/config/telephony.mk
++++ b/vendor/lineage/config/telephony.mk
+@@ -18,7 +18,7 @@
+
+ # Default ringtone
+ PRODUCT_PRODUCT_PROPERTIES += \
+-    ro.config.ringtone=Orion.ogg
++    ro.config.ringtone=IOSDefaultRingtone.ogg
+
+ # Tethering - allow without requiring a provisioning app
+ # (for devices that check this)
+--- a/build/make/target/product/full_base.mk
++++ b/build/make/target/product/full_base.mk
+@@ -38,16 +38,11 @@
+
+ # Additional settings used in all AOSP builds
+ PRODUCT_VENDOR_PROPERTIES := \
+-    ro.config.ringtone?=Ring_Synth_04.ogg \
+-    ro.config.notification_sound?=pixiedust.ogg
++    ro.config.ringtone?=IOSDefaultRingtone.ogg \
++    ro.config.notification_sound?=IOSDefaultMessageNotification.ogg
+
+ # Put en_US first in the list, so make it default.
+ PRODUCT_LOCALES := en_US
+-
+-# Get some sounds
+-ifeq ($(LINEAGE_BUILD),)
+-$(call inherit-product-if-exists, frameworks/base/data/sounds/AllAudio.mk)
+-endif
+
+ # Get a list of languages.
+ $(call inherit-product, $(SRC_TARGET_DIR)/product/languages_full.mk)

@@ -1,0 +1,45 @@
+--- a/frameworks/base/core/res/res/values/config.xml
++++ b/frameworks/base/core/res/res/values/config.xml
+@@ -4055,7 +4055,6 @@
+          "standby" = Bring the device to standby
+          -->
+     <string-array translatable="false" name="config_globalActionsList">
+-        <item>emergency</item>
+         <item>lockdown</item>
+         <item>power</item>
+         <item>restart</item>
+@@ -4665,10 +4664,10 @@
+
+     <!-- Allow the gesture to quick tap the power button multiple times to start the emergency sos
+          experience while the device is non-interactive. -->
+-    <bool name="config_emergencyGestureEnabled">true</bool>
++    <bool name="config_emergencyGestureEnabled">false</bool>
+
+     <!-- Default value for Use Emergency SOS in Settings false = disabled, true = enabled -->
+-    <bool name="config_defaultEmergencyGestureEnabled">true</bool>
++    <bool name="config_defaultEmergencyGestureEnabled">false</bool>
+
+     <!-- Default value for Use Play countdown alarm in Settings false = disabled, true = enabled -->
+     <bool name="config_defaultEmergencyGestureSoundEnabled">false</bool>
+--- a/frameworks/base/packages/SystemUI/src/com/android/systemui/globalactions/GlobalActionsDialogLite.java
++++ b/frameworks/base/packages/SystemUI/src/com/android/systemui/globalactions/GlobalActionsDialogLite.java
+@@ -758,6 +758,8 @@
+         List<GlobalActionType> actionTypes = new ArrayList<>();
+         for (String actionKey : mActions) {
+             GlobalActionType actionType = GlobalActionType.Companion.fromConfigKey(actionKey);
++            // Ignore the optional shortcut in previously saved power menu layouts.
++            if (actionType == GlobalActionType.EMERGENCY) continue;
+             if (actionType != null) {
+                 actionTypes.add(actionType);
+             } else {
+--- a/packages/apps/crDroidSettings/src/com/crdroid/settings/fragments/buttons/PowerMenuActions.java
++++ b/packages/apps/crDroidSettings/src/com/crdroid/settings/fragments/buttons/PowerMenuActions.java
+@@ -100,7 +100,7 @@
+             }
+         }
+
+-        if (!TelephonyUtils.isVoiceCapable(getActivity())) {
++        if (mEmergencyPref != null) {
+             mPowerMenuItemsCategory.removePreference(mEmergencyPref);
+             mEmergencyPref = null;
+         }

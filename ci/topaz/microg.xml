@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Per-user choices made in microG Settings take precedence. -->
+<map>
+    <boolean name="location_cell_learning" value="false" />
+    <boolean name="location_wifi_learning" value="false" />
+    <boolean name="location_wifi_moving" value="false" />
+    <boolean name="location_wifi_mls" value="false" />
+    <boolean name="location_cell_mls" value="false" />
+    <boolean name="location_ichnaea_contribute" value="false" />
+    <boolean name="location_timeline" value="false" />
+    <boolean name="location_timeline_upload" value="false" />
+</map>

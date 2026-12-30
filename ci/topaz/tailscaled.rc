@@ -1,0 +1,18 @@
+on post-fs-data
+    mkdir /data/misc/tailscale 0700 shell shell
+    restorecon_recursive /data/misc/tailscale
+
+service tailscaled /system_ext/bin/tailscaled --tun=userspace-networking --statedir=/data/misc/tailscale --state=/data/misc/tailscale/tailscaled.state --socket=/data/misc/tailscale/tailscaled.sock --no-logs-no-support
+    class late_start
+    disabled
+    user shell
+    group shell inet
+    setenv HOME /data/misc/tailscale
+    setenv SSL_CERT_DIR /apex/com.android.conscrypt/cacerts
+    restart_period 30
+
+on property:sys.boot_completed=1 && property:sys.topaz.tailscale=1
+    start tailscaled
+
+on property:sys.topaz.tailscale=0
+    stop tailscaled

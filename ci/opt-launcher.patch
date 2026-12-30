@@ -1,0 +1,223 @@
+--- a/packages/apps/Launcher3/src/com/android/launcher3/LauncherPrefs.kt
++++ b/packages/apps/Launcher3/src/com/android/launcher3/LauncherPrefs.kt
+@@ -278,7 +278,8 @@
+         val PROMISE_ICON_IDS = nonRestorableItem(InstallSessionHelper.PROMISE_ICON_IDS, "")
+         @JvmField val WALLPAPER_CAROUSEL = backedUpItem("pref_wallpaper_carousel", true)
+         @JvmField val WALLPAPER_CAROUSEL_LOCKSCREEN = backedUpItem("pref_wallpaper_carousel_lockscreen", true)
+-        @JvmField val WALLPAPER_SCROLLING = backedUpItem("pref_allow_wallpaper_scrolling", true)
++        @JvmField val TOPAZ_PREDICTIONS = backedUpItem("pref_topaz_predictions", false)
++        @JvmField val WALLPAPER_SCROLLING = backedUpItem("pref_allow_wallpaper_scrolling", false)
+         @JvmField val WORK_EDU_STEP = backedUpItem("showed_work_profile_edu", 0)
+         @JvmField val WORKSPACE_LOCK = backedUpItem("pref_workspace_lock", false)
+         @JvmField
+@@ -294,7 +295,7 @@
+             backedUpItem("pref_allapps_icon_customization", Boolean::class.java) {
+                 ALLAPPS_THEMED_ICONS.get(it)
+             }
+-        @JvmField val ALLOW_WALLPAPER_ZOOMING = backedUpItem("pref_allow_wallpaper_zooming", true)
++        @JvmField val ALLOW_WALLPAPER_ZOOMING = backedUpItem("pref_allow_wallpaper_zooming", false)
+         @JvmField val APP_DRAWER_CUSTOM_COLOR_ENABLED = backedUpItem("pref_app_drawer_custom_color_enabled", false)
+         @JvmField val APP_DRAWER_CUSTOM_COLOR_LIGHT = backedUpItem("pref_app_drawer_custom_color_light", -1) // #FFFFFFFF
+         @JvmField val APP_DRAWER_CUSTOM_COLOR_DARK = backedUpItem("pref_app_drawer_custom_color_dark", -16777216) // #FF000000
+@@ -305,7 +306,7 @@
+         @JvmField val BLUR_DEPTH = backedUpItem("pref_blur_depth", 30)
+         @JvmField val DARK_STATUS_BAR = backedUpItem("pref_dark_status_bar", false)
+         @JvmField val DOCK_MUSIC_SEARCH = backedUpItem("pref_dock_music_search", false)
+-        @JvmField val DOCK_SEARCH = backedUpItem("pref_dock_search", true)
++        @JvmField val DOCK_SEARCH = backedUpItem("pref_dock_search", false)
+         @JvmField val DOCK_SEARCH_PIXEL_STYLE = backedUpItem("pref_dock_search_pixel_style", true)
+         @JvmField val DOCK_THEME = backedUpItem("pref_dock_theme", false)
+         @JvmField val DRAWER_OPEN_KEYBOARD = backedUpItem("pref_drawer_open_keyboard", false)
+--- a/packages/apps/Launcher3/res/xml/launcher_home_screen_preferences.xml
++++ b/packages/apps/Launcher3/res/xml/launcher_home_screen_preferences.xml
+@@ -24,6 +24,12 @@
+         android:title="@string/general_category_title">
+
+         <SwitchPreferenceCompat
++            android:key="pref_topaz_predictions"
++            android:title="@string/suggestion_pref_screen_title"
++            android:defaultValue="false"
++            launcher:iconSpaceReserved="false" />
++
++        <SwitchPreferenceCompat
+             android:defaultValue="false"
+             android:key="pref_workspace_lock"
+             android:persistent="true"
+@@ -128,14 +134,14 @@
+             android:key="pref_allow_wallpaper_scrolling"
+             android:title="@string/allow_wallpaper_scrolling"
+             android:summary="@string/allow_wallpaper_scrolling_summary"
+-            android:defaultValue="true"
++            android:defaultValue="false"
+             launcher:iconSpaceReserved="false" />
+
+         <SwitchPreferenceCompat
+             android:key="pref_allow_wallpaper_zooming"
+             android:title="@string/allow_wallpaper_zooming"
+             android:summary="@string/allow_wallpaper_zooming_summary"
+-            android:defaultValue="true"
++            android:defaultValue="false"
+             launcher:iconSpaceReserved="false" />
+
+         <SwitchPreferenceCompat
+@@ -238,7 +244,7 @@
+             android:key="pref_dock_search"
+             android:title="@string/dock_search_title"
+             android:summary="@string/dock_search_summary"
+-            android:defaultValue="true"
++            android:defaultValue="false"
+             launcher:iconSpaceReserved="false" />
+
+         <SwitchPreferenceCompat
+--- a/packages/apps/Launcher3/src/com/android/launcher3/settings/SettingsHomescreen.java
++++ b/packages/apps/Launcher3/src/com/android/launcher3/settings/SettingsHomescreen.java
+@@ -111,6 +111,7 @@
+     public void onSharedPreferenceChanged(SharedPreferences sharedPreferences, String key) {
+         if (LauncherPrefs.SHOW_HOTSEAT_BG.getSharedPrefKey().equals(key) ||
+                 LauncherPrefs.HOTSEAT_OPACITY.getSharedPrefKey().equals(key) ||
++                LauncherPrefs.TOPAZ_PREDICTIONS.getSharedPrefKey().equals(key) ||
+                 LauncherPrefs.DOCK_SEARCH.getSharedPrefKey().equals(key) ||
+                 LauncherPrefs.DOCK_SEARCH_PIXEL_STYLE.getSharedPrefKey().equals(key) ||
+                 LauncherPrefs.DOCK_THEME.getSharedPrefKey().equals(key) ||
+--- a/packages/apps/Launcher3/src/com/android/launcher3/util/WallpaperOffsetInterpolator.java
++++ b/packages/apps/Launcher3/src/com/android/launcher3/util/WallpaperOffsetInterpolator.java
+@@ -84,7 +84,7 @@
+     @Override
+     public void onSharedPreferenceChanged(SharedPreferences prefs, String key) {
+         if (LauncherPrefs.WALLPAPER_SCROLLING.getSharedPrefKey().equals(key)) {
+-            mAllowScrolling = prefs.getBoolean(key, true);
++            mAllowScrolling = prefs.getBoolean(key, false);
+         }
+     }
+
+--- a/packages/apps/Launcher3/quickstep/src/com/android/launcher3/model/QuickstepModelDelegate.java
++++ b/packages/apps/Launcher3/quickstep/src/com/android/launcher3/model/QuickstepModelDelegate.java
+@@ -90,6 +90,7 @@
+     private final InvariantDeviceProfile mIDP;
+     private final PredictedItemFactory.Factory mItemParserFactory;
+     private final AppEventProducer mAppEventProducer;
++    private final boolean mPredictionsEnabled;
+
+     private final StatsManager mStatsManager;
+
+@@ -108,7 +109,10 @@
+         mItemParserFactory = itemParserFactory;
+
+         mAppEventProducer = new AppEventProducer(context, this::onAppTargetEvent);
+-        StatsLogCompatManager.LOGS_CONSUMER.add(mAppEventProducer);
++        mPredictionsEnabled = LauncherPrefs.TOPAZ_PREDICTIONS.get(context);
++        if (mPredictionsEnabled) {
++            StatsLogCompatManager.LOGS_CONSUMER.add(mAppEventProducer);
++        }
+
+         // Only register for launcher snapshot logging if this is the primary ModelDelegate
+         // instance, as there will be additional instances that may be destroyed at any time.
+@@ -118,6 +122,7 @@
+
+     @Override
+     public void loadAndAddExtraModelItems(@NonNull IntSparseArrayMap<ItemInfo> outLoadedItems) {
++        if (!mPredictionsEnabled) return;
+         loadAndBindPredictedItems(
+                 mIDP.numDatabaseHotseatIcons, mHotseatPredictionState, outLoadedItems);
+         loadAndBindPredictedItems(mIDP.numDatabaseAllAppsColumns, mAllPredictionAppsState,
+@@ -262,7 +267,7 @@
+     @Override
+     public void validateData() {
+         super.validateData();
+-        mAllPredictionAppsState.requestPredictionUpdate();
++        if (mPredictionsEnabled) mAllPredictionAppsState.requestPredictionUpdate();
+     }
+
+     @WorkerThread
+@@ -293,7 +298,7 @@
+     @WorkerThread
+     private void recreatePredictors() {
+         destroyPredictors();
+-        if (!mActive) {
++        if (!mActive || !mPredictionsEnabled) {
+             return;
+         }
+
+@@ -313,7 +318,7 @@
+     @WorkerThread
+     private void recreateHotseatPredictor() {
+         mHotseatPredictionState.destroyPredictor();
+-        if (mActive) {
++        if (mActive && mPredictionsEnabled) {
+             registerHotseatPredictor(mContext);
+         }
+     }
+--- a/packages/apps/Launcher3/quickstep/src/com/android/quickstep/util/BaseDepthControllerImpl.java
++++ b/packages/apps/Launcher3/quickstep/src/com/android/quickstep/util/BaseDepthControllerImpl.java
+@@ -91,6 +91,8 @@
+      */
+     protected final int mMaxBlurRadius;
+     protected final WallpaperManager mWallpaperManager;
++    private IBinder mLastWallpaperToken;
++    private float mLastWallpaperZoom = Float.NaN;
+     protected boolean mCrossWindowBlursEnabled;
+
+     /**
+@@ -236,9 +238,13 @@
+             wallpaperZoom = 1f;
+         }
+
+-        if (windowToken != null) {
++        // Gesture frames often repeat a fixed zoom when effects are disabled.
++        if (windowToken != null && (windowToken != mLastWallpaperToken
++                || wallpaperZoom != mLastWallpaperZoom)) {
+             mWallpaperManager.setWallpaperZoomOut(windowToken, wallpaperZoom);
+-        }
++            mLastWallpaperZoom = wallpaperZoom;
++        }
++        mLastWallpaperToken = windowToken;
+
+         if (!BlurUtils.supportsBlursOnWindows()) {
+             return;
+--- a/packages/apps/Launcher3/quickstep/src/com/android/quickstep/RecentsModel.kt
++++ b/packages/apps/Launcher3/quickstep/src/com/android/quickstep/RecentsModel.kt
+@@ -16,6 +16,7 @@
+ package com.android.quickstep
+
+ import android.content.ComponentCallbacks
++import android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND
+ import android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL
+ import android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN
+ import android.content.Context
+@@ -247,7 +248,7 @@
+         if (level == TRIM_MEMORY_UI_HIDDEN) {
+             thumbnailCache.highResLoadingState.visible = false
+         }
+-        if (level == TRIM_MEMORY_RUNNING_CRITICAL) {
++        if (level == TRIM_MEMORY_RUNNING_CRITICAL || level >= TRIM_MEMORY_BACKGROUND) {
+             // Clear everything once we reach a low-mem situation
+             thumbnailCache.clear()
+             iconCache.clearCache()
+@@ -299,7 +300,7 @@
+
+         taskList.getTaskKeys(thumbnailCache.getCacheSize()) { taskGroups ->
+             taskGroups.flatMap(GroupTask::tasks).forEach { t ->
+-                thumbnailCache.updateThumbnailInCache(t, lowResolution = false)
++                thumbnailCache.updateThumbnailInCache(t, lowResolution = true)
+             }
+         }
+     }
+--- a/packages/apps/Launcher3/quickstep/src/com/android/quickstep/RecentsAnimationController.java
++++ b/packages/apps/Launcher3/quickstep/src/com/android/quickstep/RecentsAnimationController.java
+@@ -55,6 +55,7 @@
+     private final Consumer<RecentsAnimationController> mOnFinishedListener;
+
+     private boolean mUseLauncherSysBarFlags = false;
++    private Boolean mLastFinishToHome;
+     private boolean mFinishRequested = false;
+     // Only valid when mFinishRequested == true.
+     private boolean mFinishTargetIsLauncher;
+@@ -188,5 +189,8 @@
+      */
+     @UiThread
+     public void setWillFinishToHome(boolean willFinishToHome) {
++        // Preserve the first hint and every change, without a Binder call per frame.
++        if (mLastFinishToHome != null && mLastFinishToHome == willFinishToHome) return;
++        mLastFinishToHome = willFinishToHome;
+         UI_HELPER_EXECUTOR.execute(() -> mController.setWillFinishToHome(willFinishToHome));
+     }

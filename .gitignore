@@ -1,0 +1,21 @@
+/microgapks/*.idsig
+/KernelSU-Tailscaled-v2.0.7/*
+!/KernelSU-Tailscaled-v2.0.7/LICENSE
+!/KernelSU-Tailscaled-v2.0.7/NOTICE
+!/KernelSU-Tailscaled-v2.0.7/files/
+!/KernelSU-Tailscaled-v2.0.7/tailscale/
+/KernelSU-Tailscaled-v2.0.7/files/*
+!/KernelSU-Tailscaled-v2.0.7/files/tailscale-arm64
+!/KernelSU-Tailscaled-v2.0.7/files/tailscaled-arm64
+/KernelSU-Tailscaled-v2.0.7/tailscale/*
+!/KernelSU-Tailscaled-v2.0.7/tailscale/Tailscale-LICENSE.txt
+
+# Use only the final emoji and audio assets from the supplied pack.
+/Sound_And_Emoji_IOS-V2.0.62/*
+!/Sound_And_Emoji_IOS-V2.0.62/LICENSE
+!/Sound_And_Emoji_IOS-V2.0.62/system/
+/Sound_And_Emoji_IOS-V2.0.62/system/*
+!/Sound_And_Emoji_IOS-V2.0.62/system/fonts/
+/Sound_And_Emoji_IOS-V2.0.62/system/fonts/*
+!/Sound_And_Emoji_IOS-V2.0.62/system/fonts/NotoColorEmoji.ttf
+!/Sound_And_Emoji_IOS-V2.0.62/system/media/
