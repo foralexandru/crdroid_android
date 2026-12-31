@@ -1,0 +1,168 @@
+Backport the definitions required by the pinned framework and crDroid Settings
+to crdroidandroid/android_lineage-sdk 33dae0ab26. Keep action ordinals 0-14
+stable and reject an out-of-range index in Action.fromIntSafe.
+
+Upstream SDK changes used for the definitions and validators:
+4bc6627dc6 (actions), fc0f46e5f5 (three fingers), 835ca5ea0e (corner),
+70dd408060 (recents), 5e59e4fe60 (battery), 67fe004fb7 (reboot setting),
+4f5ebfefc2 (On-The-Go). Keep the existing lock-screen checks unchanged.
+
+--- a/lineage-sdk/sdk/src/java/org/lineageos/internal/util/DeviceKeysConstants.java
++++ b/lineage-sdk/sdk/src/java/org/lineageos/internal/util/DeviceKeysConstants.java
+@@ -29,10 +29,15 @@
+         PLAY_PAUSE_MUSIC,
+         SCREENSHOT,
+         PARTIAL_SCREENSHOT,
+-        CYCLE_RINGER_MODE;
++        CYCLE_RINGER_MODE,
++        TORCH,
++        VOLUME_PANEL,
++        CLEAR_ALL_NOTIFICATIONS,
++        NOTIFICATIONS,
++        QS_PANEL;
+
+         public static Action fromIntSafe(int id) {
+-            if (id < NOTHING.ordinal() || id > Action.values().length) {
++            if (id < NOTHING.ordinal() || id >= Action.values().length) {
+                 return NOTHING;
+             }
+             return Action.values()[id];
+--- a/lineage-sdk/sdk/src/java/lineageos/providers/LineageSettings.java
++++ b/lineage-sdk/sdk/src/java/lineageos/providers/LineageSettings.java
+@@ -374,7 +374,7 @@
+             new InclusiveIntegerRangeValidator(0, 86400);
+
+     private static final Validator sHardwareKeyActionvalidator =
+-            new InclusiveIntegerRangeValidator(0, 14);
++            new InclusiveIntegerRangeValidator(0, 19);
+
+     private static final Validator sAlwaysTrueValidator = new Validator() {
+         @Override
+@@ -1092,6 +1092,11 @@
+          * 12 - Take screenshot
+          * 13 - Take partial screenshot
+          * 14 - Cycle ringer mode
++         * 15 - Torch
++         * 16 - Volume Panel
++         * 17 - Clear All Notifications
++         * 18 - Notifications
++         * 19 - Toggle Qs Panel
+          */
+         public static final String KEY_HOME_LONG_PRESS_ACTION = "key_home_long_press_action";
+
+@@ -1225,6 +1230,16 @@
+                 sHardwareKeyActionvalidator;
+
+         /**
++         * Action to perform when the app switch key is double-tapped. (Default is 8)
++         * (See KEY_HOME_LONG_PRESS_ACTION for valid values)
++         */
++        public static final String KEY_APP_SWITCH_DOUBLE_TAP_ACTION = "key_app_switch_double_tap_action";
++
++        /** @hide */
++        public static final Validator KEY_APP_SWITCH_DOUBLE_TAP_ACTION_VALIDATOR =
++                sHardwareKeyActionvalidator;
++
++        /**
+          * Action to perform when the app switch key is long-pressed. (Default is 0)
+          * (See KEY_HOME_LONG_PRESS_ACTION for valid values)
+          */
+@@ -1235,6 +1250,16 @@
+                 sHardwareKeyActionvalidator;
+
+         /**
++         * Action to perform when the screen corner is long-swiped. (Default is 3)
++         * (See KEY_HOME_LONG_PRESS_ACTION for valid values)
++         */
++        public static final String KEY_CORNER_LONG_SWIPE_ACTION = "key_corner_long_swipe_action";
++
++        /** @hide */
++        public static final Validator KEY_CORNER_LONG_SWIPE_ACTION_VALIDATOR =
++                sHardwareKeyActionvalidator;
++
++        /**
+          * Action to perform when the screen edge is long-swiped. (Default is 0)
+          * (See KEY_HOME_LONG_PRESS_ACTION for valid values)
+          */
+@@ -1242,6 +1267,16 @@
+
+         /** @hide */
+         public static final Validator KEY_EDGE_LONG_SWIPE_ACTION_VALIDATOR =
++                sHardwareKeyActionvalidator;
++
++        /**
++         * Action to perform when three fingers swipe action is detected. (Default is 0)
++         * (See KEY_HOME_LONG_PRESS_ACTION for valid values)
++         */
++        public static final String KEY_THREE_FINGERS_SWIPE_ACTION = "key_three_fingers_swipe_action";
++
++        /** @hide */
++        public static final Validator KEY_THREE_FINGERS_SWIPE_ACTION_VALIDATOR =
+                 sHardwareKeyActionvalidator;
+
+         /**
+@@ -1479,6 +1514,12 @@
+         /** @hide */
+         public static final Validator BATTERY_LIGHT_FULL_COLOR_VALIDATOR =
+                 sColorValidator;
++
++        /**
++         * What color to use for the battery LED while charging - really full
++         * @hide
++         */
++        public static final String BATTERY_LIGHT_REALLY_FULL_COLOR = "battery_light_really_full_color";
+
+         /**
+          * Sprint MWI Quirk: Show message wait indicator notifications
+@@ -2166,7 +2207,12 @@
+             VALIDATORS.put(KEY_APP_SWITCH_ACTION, KEY_APP_SWITCH_ACTION_VALIDATOR);
+             VALIDATORS.put(KEY_APP_SWITCH_LONG_PRESS_ACTION,
+                     KEY_APP_SWITCH_LONG_PRESS_ACTION_VALIDATOR);
++            VALIDATORS.put(KEY_APP_SWITCH_DOUBLE_TAP_ACTION,
++                    KEY_APP_SWITCH_DOUBLE_TAP_ACTION_VALIDATOR);
++            VALIDATORS.put(KEY_CORNER_LONG_SWIPE_ACTION,
++                    KEY_CORNER_LONG_SWIPE_ACTION_VALIDATOR);
+             VALIDATORS.put(KEY_EDGE_LONG_SWIPE_ACTION, KEY_EDGE_LONG_SWIPE_ACTION_VALIDATOR);
++            VALIDATORS.put(KEY_THREE_FINGERS_SWIPE_ACTION, KEY_THREE_FINGERS_SWIPE_ACTION_VALIDATOR);
+             VALIDATORS.put(HOME_WAKE_SCREEN, HOME_WAKE_SCREEN_VALIDATOR);
+             VALIDATORS.put(ASSIST_WAKE_SCREEN, ASSIST_WAKE_SCREEN_VALIDATOR);
+             VALIDATORS.put(APP_SWITCH_WAKE_SCREEN, APP_SWITCH_WAKE_SCREEN_VALIDATOR);
+@@ -2195,6 +2241,7 @@
+             VALIDATORS.put(BATTERY_LIGHT_LOW_COLOR, BATTERY_LIGHT_LOW_COLOR_VALIDATOR);
+             VALIDATORS.put(BATTERY_LIGHT_MEDIUM_COLOR, BATTERY_LIGHT_MEDIUM_COLOR_VALIDATOR);
+             VALIDATORS.put(BATTERY_LIGHT_FULL_COLOR, BATTERY_LIGHT_FULL_COLOR_VALIDATOR);
++            VALIDATORS.put(BATTERY_LIGHT_REALLY_FULL_COLOR, BATTERY_LIGHT_FULL_COLOR_VALIDATOR);
+             VALIDATORS.put(ENABLE_MWI_NOTIFICATION, ENABLE_MWI_NOTIFICATION_VALIDATOR);
+             VALIDATORS.put(PROXIMITY_ON_WAKE, PROXIMITY_ON_WAKE_VALIDATOR);
+             VALIDATORS.put(DISPLAY_TEMPERATURE_DAY, DISPLAY_TEMPERATURE_DAY_VALIDATOR);
+@@ -2823,6 +2870,12 @@
+         public static final String ADVANCED_REBOOT = "advanced_reboot";
+
+         /**
++         * Whether to show advanced reboot on secured lockscreen
++         * @hide
++         */
++        public static final String ADVANCED_REBOOT_SECURED = "advanced_reboot_secured";
++
++        /**
+          * Whether detail view for the location tile is enabled
+          * @hide
+          */
+--- a/lineage-sdk/sdk/src/java/org/lineageos/internal/util/PowerMenuConstants.java
++++ b/lineage-sdk/sdk/src/java/org/lineageos/internal/util/PowerMenuConstants.java
+@@ -11,6 +11,7 @@
+     public static final String GLOBAL_ACTION_KEY_POWER = "power";
+     public static final String GLOBAL_ACTION_KEY_RESTART = "restart";
+     public static final String GLOBAL_ACTION_KEY_SCREENSHOT = "screenshot";
++    public static final String GLOBAL_ACTION_KEY_ONTHEGO = "onthego";
+     public static final String GLOBAL_ACTION_KEY_AIRPLANE = "airplane";
+     public static final String GLOBAL_ACTION_KEY_USERS = "users";
+     public static final String GLOBAL_ACTION_KEY_SETTINGS = "settings";
+@@ -40,6 +41,7 @@
+         GLOBAL_ACTION_KEY_POWER,
+         GLOBAL_ACTION_KEY_RESTART,
+         GLOBAL_ACTION_KEY_SCREENSHOT,
++        GLOBAL_ACTION_KEY_ONTHEGO,
+         GLOBAL_ACTION_KEY_AIRPLANE,
+         GLOBAL_ACTION_KEY_USERS,
+         GLOBAL_ACTION_KEY_SETTINGS,
