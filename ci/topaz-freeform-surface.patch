@@ -1,0 +1,12 @@
+--- a/packages/apps/LMOFreeform/app/src/main/Android.bp
++++ b/packages/apps/LMOFreeform/app/src/main/Android.bp
+@@ -22,6 +22,9 @@
+     ],
+     resource_dirs: ["res"],
+     certificate: "platform",
++    aidl: {
++        include_dirs: ["frameworks/native/aidl/gui"],
++    },
+     platform_apis: true,
+     system_ext_specific: true,
+     privileged: true,

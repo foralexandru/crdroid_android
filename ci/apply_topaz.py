@@ -105,6 +105,8 @@ def main():
     apply_patch(CI / "topaz-themestore.patch")
     # Generate the app's Binder client from its own service interfaces.
     apply_patch(CI / "topaz-freeform.patch")
+    # Keep this separate for retries that already applied the client patch.
+    apply_patch(CI / "topaz-freeform-surface.patch")
     shutil.copytree(CI / "topaz", DEST, dirs_exist_ok=True)
     install(APKS / "com.google.android.gms-252432037.apk.signed.apk", "GmsCore.apk",
             "bed818ed1319125fb388651774a60beca0ae0afddce58c3a72bec8704e5c352e")
