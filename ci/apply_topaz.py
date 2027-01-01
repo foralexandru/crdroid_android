@@ -103,6 +103,8 @@ def main():
     apply_patch(CI / "topaz-locked-tasks.patch")
     # The pinned framework provides OverlayManager but lacks Axion's ThemeEngine.
     apply_patch(CI / "topaz-themestore.patch")
+    # Generate the app's Binder client from its own service interfaces.
+    apply_patch(CI / "topaz-freeform.patch")
     shutil.copytree(CI / "topaz", DEST, dirs_exist_ok=True)
     install(APKS / "com.google.android.gms-252432037.apk.signed.apk", "GmsCore.apk",
             "bed818ed1319125fb388651774a60beca0ae0afddce58c3a72bec8704e5c352e")
