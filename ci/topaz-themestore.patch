@@ -1,0 +1,38 @@
+--- a/packages/apps/ThemeStore/src/com/android/axion/axthemestore/engine/ThemeEngineProxy.kt
++++ b/packages/apps/ThemeStore/src/com/android/axion/axthemestore/engine/ThemeEngineProxy.kt
+@@ -18,7 +18,6 @@
+
+ import android.content.Context
+ import android.content.om.OverlayManager
+-import android.content.res.ThemeEngine
+ import android.os.Handler
+ import android.os.HandlerThread
+ import android.os.UserHandle
+@@ -380,7 +379,14 @@
+
+     fun getAvailableOverlays(category: String): List<String> {
+         return try {
+-            ThemeEngine.getInstance(context)?.getAvailableOverlays(category) ?: emptyList()
++            val om = context.getSystemService(OverlayManager::class.java) ?: return emptyList()
++            val normalized = normalizeOverlayCategory(category)
++            // Match the user used by applyOverlays for system icon packs.
++            listOf("com.android.systemui", "android")
++                .flatMap { target -> om.getOverlayInfosForTarget(target, UserHandle.SYSTEM) }
++                .filter { it.category == normalized && it.isMutable && !it.isFabricated }
++                .map { it.packageName }
++                .distinct()
+         } catch (e: Exception) {
+             Log.e(TAG, "Failed to get available overlays", e)
+             emptyList()
+@@ -389,7 +395,10 @@
+
+     fun notifyThemeChanged() {
+         try {
+-            ThemeEngine.getInstance(context)?.notifyThemeChanged(null)
++            // OverlayManager handles resource changes. Refresh local config observers too.
++            context.contentResolver.notifyChange(
++                Settings.Secure.getUriFor(SETTINGS_THEME_ENGINE_DATA), null, 0
++            )
+         } catch (e: Exception) {
+             Log.e(TAG, "Failed to notify theme changed", e)
+         }
