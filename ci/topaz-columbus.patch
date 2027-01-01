@@ -1,0 +1,24 @@
+--- a/packages/apps/ColumbusService/src/org/protonaosp/columbus/actions/RecentsAction.kt
++++ b/packages/apps/ColumbusService/src/org/protonaosp/columbus/actions/RecentsAction.kt
+@@ -6,18 +6,11 @@
+ package org.protonaosp.columbus.actions
+
+ import android.content.Context
+-import android.os.ServiceManager
+-import com.android.internal.statusbar.IStatusBarService
++import android.view.KeyEvent
+
+-class RecentsAction(context: Context) : Action(context) {
+-    val service =
+-        IStatusBarService.Stub.asInterface(ServiceManager.getService(Context.STATUS_BAR_SERVICE))
+-
++class RecentsAction(context: Context) :
++    SendKeyCodeAction(context, KeyEvent.KEYCODE_APP_SWITCH) {
+     override fun canRun() = isDeviceInteractiveAndUnlocked(context)
+
+     override fun canRunWhenScreenOff() = false
+-
+-    override fun run() {
+-        service.toggleRecentApps()
+-    }
+ }

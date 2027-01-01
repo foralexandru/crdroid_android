@@ -97,6 +97,8 @@ def main():
     # The pinned SDK predates actions already used by PhoneWindowManager and
     # crDroid Settings. Patch it even when a saved out/ pins the old revision.
     apply_patch(CI / "topaz-lineage-sdk.patch")
+    # This framework exposes toggleRecentApps only to system_server.
+    apply_patch(CI / "topaz-columbus.patch")
     shutil.copytree(CI / "topaz", DEST, dirs_exist_ok=True)
     install(APKS / "com.google.android.gms-252432037.apk.signed.apk", "GmsCore.apk",
             "bed818ed1319125fb388651774a60beca0ae0afddce58c3a72bec8704e5c352e")
