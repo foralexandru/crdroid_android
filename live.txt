@@ -1,0 +1,81 @@
+run: https://github.com/foralexandru/crdroid_android/actions/runs/53283991584  2027-01-02T15:04:39Z
+               total        used        free      shared  buff/cache   available
+Mem:           15983        8352        3332          25        6625        7631
+Swap:          12287        9821        2466
+NAME       TYPE      SIZE USED PRIO
+/dev/zram0 partition  12G 9.6G  100
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/root       145G  100G   45G  69% /
+/dev/loop1      400G   46G  352G  12% /build/src/out
+---- monitor ----
+/dev/root         147719 101827     45876  69% /
+/dev/root         147719 101827     45876  69% /
+== 15:03:38 load=2.75 7.51 9.74
+Mem:           15983        9049        2763          25        6496        6933
+Swap:          12287        9821        2466
+/dev/root         147719 101848     45855  69% /
+/dev/root         147719 101848     45855  69% /
+== 15:04:38 load=2.31 6.53 9.27
+Mem:           15983        8352        3332          25        6625        7631
+Swap:          12287        9821        2466
+/dev/root         147719 101883     45821  69% /
+/dev/root         147719 101883     45821  69% /
+---- preparation ----
+== preparation, attempt 1 10:55:46
+prebuilts/clang/host/linux-x86/clang-r574158 is not in the synced tree, assuming it is unused
+Pruning prebuilts/clang/host/linux-x86/clang-r547379 (keeping: clang-r574158 clang-r584948 clang-r584948b clang-r596125)
+Pruning prebuilts/clang/host/linux-x86/clang-r563880c (keeping: clang-r574158 clang-r584948 clang-r584948b clang-r596125)
+Pruning prebuilts/rust-toolchain/linux-musl-x86/1.91.1 (default is 1.93.1)
+Pruning prebuilts/rust-toolchain/linux-musl-x86/1.92.0 (default is 1.93.1)
+Pruning prebuilts/rust-toolchain/linux-x86/1.91.1 (default is 1.93.1)
+Pruning prebuilts/rust-toolchain/linux-x86/1.92.0 (default is 1.93.1)
+Normalizing source mtimes
+Saved state: s1798850687.
+Projects changed since the saved state:
+Restoring out/ without the build outputs
+Warning : decompression does not support multi-threading
+19G	out
+/dev/root       145G   58G   88G  40% /
+/dev/loop1      400G  2.2G  396G   1% /build/src/out
+cts present: yes
+---- build ----
+frameworks/base/wifi/java/src/android/net/wifi/nl80211/WifiNl80211Manager.java:933: warning: Could not resolve a class called 'com.android.server.wifi.SupplicantStaIfaceHal' as could not find a package or class called 'wifi' in 'package com.android.server' (ErrorWhenNew) [UnresolvedLink]
+out/srcjars/android/Manifest.java:82: warning: Could not resolve a class called 'Set' in 'field Manifest.permission.SEND_SMS' (ErrorWhenNew) [UnresolvedLink]
+out/srcjars/android/Manifest.java:90: warning: Could not resolve a class called 'Set' in 'field Manifest.permission.RECEIVE_SMS' (ErrorWhenNew) [UnresolvedLink]
+out/srcjars/android/Manifest.java:98: warning: Could not resolve a class called 'Set' in 'field Manifest.permission.READ_SMS' (ErrorWhenNew) [UnresolvedLink]
+out/srcjars/android/Manifest.java:106: warning: Could not resolve a class called 'Set' in 'field Manifest.permission.RECEIVE_WAP_PUSH' (ErrorWhenNew) [UnresolvedLink]
+out/srcjars/android/Manifest.java:114: warning: Could not resolve a class called 'Set' in 'field Manifest.permission.RECEIVE_MMS' (ErrorWhenNew) [UnresolvedLink]
+out/srcjars/android/Manifest.java:140: warning: Could not resolve a class called 'Set' in 'field Manifest.permission.READ_CELL_BROADCASTS' (ErrorWhenNew) [UnresolvedLink]
+out/srcjars/android/Manifest.java:156: warning: Could not resolve a class called 'SurfaceControl.Transaction' as could not find a package or class called 'SurfaceControl' in 'field Manifest.permission.APPLY_PICTURE_PROFILE' (ErrorWhenNew) [UnresolvedLink]
+out/srcjars/android/Manifest.java:239: warning: Could not resolve a class called 'Set' in 'field Manifest.permission.READ_EXTERNAL_STORAGE' (ErrorWhenNew) [UnresolvedLink]
+out/srcjars/android/Manifest.java:359: warning: Could not resolve a class called 'Collection' in 'field Manifest.permission.MANAGE_MEDIA' (ErrorWhenNew) [UnresolvedLink]
+out/srcjars/android/Manifest.java:359: warning: Could not resolve a class called 'ContentResolver' in 'field Manifest.permission.MANAGE_MEDIA' (ErrorWhenNew) [UnresolvedLink]
+out/srcjars/android/Manifest.java:360: warning: Could not resolve a class called 'Collection' in 'field Manifest.permission.MANAGE_MEDIA' (ErrorWhenNew) [UnresolvedLink]
+out/srcjars/android/Manifest.java:360: warning: Could not resolve a class called 'ContentResolver' in 'field Manifest.permission.MANAGE_MEDIA' (ErrorWhenNew) [UnresolvedLink]
+out/srcjars/android/Manifest.java:361: warning: Could not resolve a class called 'Collection' in 'field Manifest.permission.MANAGE_MEDIA' (ErrorWhenNew) [UnresolvedLink]
+out/srcjars/android/Manifest.java:361: warning: Could not resolve a class called 'ContentResolver' in 'field Manifest.permission.MANAGE_MEDIA' (ErrorWhenNew) [UnresolvedLink]
+out/srcjars/android/Manifest.java:389: warning: Could not resolve a class called 'Set' in 'field Manifest.permission.ACCESS_BACKGROUND_LOCATION' (ErrorWhenNew) [UnresolvedLink]
+out/srcjars/android/Manifest.java:430: warning: Could not resolve a class called 'Set' in 'field Manifest.permission.READ_CALL_LOG' (ErrorWhenNew) [UnresolvedLink]
+out/srcjars/android/Manifest.java:447: warning: Could not resolve a class called 'Set' in 'field Manifest.permission.WRITE_CALL_LOG' (ErrorWhenNew) [UnresolvedLink]
+out/srcjars/android/Manifest.java:457: warning: Could not resolve a class called 'Set' in 'field Manifest.permission.PROCESS_OUTGOING_CALLS' (ErrorWhenNew) [UnresolvedLink]
+out/srcjars/android/Manifest.java:552: warning: Could not resolve a class called 'PhoneAccountHandle' in 'field Manifest.permission.ACCEPT_HANDOVER' (ErrorWhenNew) [UnresolvedLink]
+out/srcjars/android/Manifest.java:552: warning: Could not resolve a class called 'Uri' in 'field Manifest.permission.ACCEPT_HANDOVER' (ErrorWhenNew) [UnresolvedLink]
+out/srcjars/android/Manifest.java:679: warning: Could not resolve a class called 'Set' in 'field Manifest.permission.BODY_SENSORS_BACKGROUND' (ErrorWhenNew) [UnresolvedLink]
+out/srcjars/android/Manifest.java:3212: warning: Could not resolve a class called 'Intent' in 'field Manifest.permission.SEND_SHOW_SUSPENDED_APP_DETAILS' (ErrorWhenNew) [UnresolvedLink]
+out/srcjars/android/Manifest.java:3288: warning: Could not resolve a class called 'android.view.WindowManager.LayoutsParams' as could not find a class called 'LayoutsParams' in 'class android.view.WindowManager' (ErrorWhenNew) [UnresolvedLink]
+out/srcjars/android/Manifest.java:3426: warning: Could not resolve a class called 'PictureInPictureParams.Builder' as could not find a package or class called 'PictureInPictureParams' in 'field Manifest.permission.TV_IMPLICIT_ENTER_PIP' (ErrorWhenNew) [UnresolvedLink]
+out/srcjars/android/Manifest.java:3427: warning: Could not resolve a class called 'Activity' in 'field Manifest.permission.TV_IMPLICIT_ENTER_PIP' (ErrorWhenNew) [UnresolvedLink]
+out/srcjars/android/Manifest.java:3427: warning: Could not resolve a class called 'Activity' in 'field Manifest.permission.TV_IMPLICIT_ENTER_PIP' (ErrorWhenNew) [UnresolvedLink]
+out/srcjars/android/Manifest.java:4216: warning: Could not resolve a class called 'android.view.WindowManager.LayoutsParams' as could not find a class called 'LayoutsParams' in 'class android.view.WindowManager' (ErrorWhenNew) [UnresolvedLink]
+out/srcjars/android/Manifest.java:6145: warning: Could not resolve a class called 'DomainVerificationManager' in 'field Manifest.permission.QUERY_DOMAIN_VERIFICATION' (ErrorWhenNew) [UnresolvedLink]
+out/srcjars/android/Manifest.java:6146: warning: Could not resolve a class called 'DomainVerificationManager' in 'field Manifest.permission.QUERY_DOMAIN_VERIFICATION' (ErrorWhenNew) [UnresolvedLink]
+out/srcjars/android/Manifest.java:7068: warning: Could not resolve a class called 'Intent' in 'field Manifest.permission.SEND_DEVICE_CUSTOMIZATION_READY' (ErrorWhenNew) [UnresolvedLink]
+out/srcjars/android/Manifest.java:7074: warning: Could not resolve a class called 'Intent' in 'field Manifest.permission.RECEIVE_DEVICE_CUSTOMIZATION_READY' (ErrorWhenNew) [UnresolvedLink]
+out/srcjars/android/Manifest.java:7099: warning: Could not resolve a class called 'Intent' in 'field Manifest.permission.REVIEW_ACCESSIBILITY_SERVICES' (ErrorWhenNew) [UnresolvedLink]
+out/srcjars/android/R.java:1139: warning: Could not resolve a class called 'Intent' in 'field R.attr.attributionTags' (ErrorWhenNew) [UnresolvedLink]
+out/srcjars/android/R.java:2335: warning: Could not resolve a class called 'View' in 'field R.attr.clipToOutline' (ErrorWhenNew) [UnresolvedLink]
+out/srcjars/android/R.java:12011: warning: Could not resolve a class called 'Matrix' in 'field R.attr.scaleType' (ErrorWhenNew) [UnresolvedLink]
+out/srcjars/android/R.java:14011: warning: Could not resolve a class called 'MotionEvent' in 'field R.attr.supportsStylusHandwriting' (ErrorWhenNew) [UnresolvedLink]
+out/srcjars/android/R.java:15982: warning: @FlaggedApi flag android.service.dreams.user_selectable_metadata is not exported (ErrorWhenNew) [UnexportedFlaggedApi]
+out/srcjars/android/R.java:16049: warning: Could not resolve a class called 'Activity' in 'field R.attr.usesPermissionFlags' (ErrorWhenNew) [UnresolvedLink]
+[ 99% 45263/45265] //frameworks/base/api:system-api-stubs-docs-non-updatable check current API
