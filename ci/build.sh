@@ -10,6 +10,22 @@ set -u
 SAVE_MIN=${SAVE_MIN:-45}
 deadline=$(( JOB_START + (JOB_BUDGET_MIN - SAVE_MIN) * 60 ))
 minutes_left() { echo $(( (deadline - $(date +%s)) / 60 )); }
+
+run_timed_build() {
+    local minutes=$1 grace=120 started status
+    shift
+    started=$(date +%s)
+    timeout --signal=INT --kill-after="${grace}s" "${minutes}m" m "$@"
+    status=$?
+    # SIGKILL hits timeout's own process group too, yielding 137 instead of
+    # 124. Keep earlier kills (e.g. OOM) out of the workflow's retry path.
+    if [ "$status" = 137 ] && (( $(date +%s) - started >= minutes * 60 + grace )); then
+        echo "::warning::Build was killed after the timeout grace period (137). Treating it as a time-budget stop."
+        return 124
+    fi
+    return "$status"
+}
+
 # Use the authenticated Actions checkout when polling a private repository.
 manifest_head() { git -C "$MANIFESTS_DIR" ls-remote origin "refs/heads/$GITHUB_REF_NAME" | cut -f1; }
 
@@ -299,7 +315,7 @@ while :; do
         limit_soong_memory
         left=$(minutes_left)
         [ "$left" -gt 0 ] || exit 124
-        timeout --signal=INT --kill-after=2m "${left}m" m --skip-ninja "$TARGET" || exit $?
+        run_timed_build "$left" --skip-ninja "$TARGET" || exit $?
         free_disk_swap
         # The saved build outputs were left out for the analysis (ci/state.sh)
         /build/ci-state.sh restore_bulk || exit 3
@@ -327,7 +343,7 @@ while :; do
         done ) &
         guard=$!
         start=$(date +%s)
-        timeout --signal=INT --kill-after=2m "${left}m" m "$TARGET" -j"$(nproc)"
+        run_timed_build "$left" "$TARGET" -j"$(nproc)"
         rc=$?
         echo $(( ($(date +%s) - start) / 60 )) > /build/ninja-minutes
         kill "$guard" 2>/dev/null
@@ -345,7 +361,10 @@ while :; do
         break
     fi
     cp /build/build.log "/build/build-attempt$attempt.log"
-    if [ "$WAIT_FOR_FIX" != true ]; then publish_status "$attempt" "$rc" failed; break; fi
+    if [ "$WAIT_FOR_FIX" != true ] || [ "$(minutes_left)" -le 20 ]; then
+        publish_status "$attempt" "$rc" failed
+        break
+    fi
     publish_status "$attempt" "$rc" waiting-for-fix
     head=$(git -C "$MANIFESTS_DIR" rev-parse HEAD)
     wait_for_fix "$head" || break
